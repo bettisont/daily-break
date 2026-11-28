@@ -75,16 +75,17 @@ upcoming day. Gate the change behind a date in `RULES` (`js/core.js`) instead, s
   - **Soundtrack** (`arcadeTick` every 30 ms schedules `arcadeStep` 16ths 0.15 s ahead on the audio clock): a dark
     synthwave groove in A minor that follows only the multiplier, never the clock. `ARC_SONG`: eight 4-bar sections
     over three progressions (`ARC_PROG`: Am7-Fmaj7-Dm7-Em7, Fmaj7-G-Em7-Am7, Dm7-Am7-Bbmaj7-E), with an arpeggio
-    shape per section (`ARC_ARPS`) and a sparse lead (`ARC_LEAD`). Tempo `arcBpm`: 112 at x1, +6 per step, 136 from x5.
+    shape per section (`ARC_ARPS`) and a sparse lead (`ARC_LEAD`). The song reads the multiplier on its own 1-5 scale, m = 1 + 4 `multHeat`(mult)
+    (since 28 Nov: it builds to x12, see `MULT_TOP`). Tempo `arcBpm`: 112 at m1, +6 per step, 136 at m5 (x12).
     Drums go to `arcadeBus`; synths through `arcPump` (ducked under each kick) and `arcSynth`, a low-pass that opens
-    with the multiplier (`arcCut`: about 700 Hz at x1, wide open by x4); the arp and lead feed a dotted-8th echo
+    with the multiplier (`arcCut`: about 700 Hz at m1, wide open by m4.2, about x6.5); the arp and lead feed a dotted-8th echo
     (`arcEcho`, kept in time as the tempo moves). Layers: kick, rolling bass, pad and off-beat hats always; arp from
     x1.5; clap and 16th hats from x2; lead from x3; open hat from x4; a swell into every fourth bar; a snare
     (`arcSnare`) under the clap from x2.5, ghost notes from x3, a roll into every 4th bar from x3.5, every 2nd from x4.5. Multiplier up: the
     filter jumps open and settles back. Down: the drums drop out until the next bar but one (`ARC.dropTo`) and the
     filter dips. Each run starts from the top. Only under the trial with the music on; `playChord` skips it.
   - **Tally pace**: `TALLY_PACE` (0.45) scales every step of `showTally` and the moves between them (the `.mchip.fly`
-    transition in index.html is set to match). **Meter heat**: `updateStreakMeter` sets `--heat` (0 at x1, 1 at x5)
+    transition in index.html is set to match). **Meter heat**: `updateStreakMeter` sets `--heat` = `multHeat` (0 at x1, 1 at x12 on a log curve; x5 until 28 Nov)
     on `#iLie`, which drives the cell's tint, the number's size and colour and the bar's height, and counts the number
     to its new value in tenths.
   - **Night** (`night()` in render.js: the trial): `sceneryReady` repaints when it changes; the room cache adds a
@@ -118,7 +119,7 @@ upcoming day. Gate the change behind a date in `RULES` (`js/core.js`) instead, s
     the "Points" label hides under 370 px). Info bar: "Table 5 · 3 balls left", the multiplier meter,
     labelled "Mult" (`updateStreakMeter` shows `meterShown`, held while a tally applies the old value; when the tally
     lands, each cause in `multWhy` flies from the tally into it as a chip and it ticks up per chip (`meterGain`);
-    `showMultWhy` tags "½ miss" / "foul: reset" on a drop; full at x5; `crackStreakMeter` when it drains) and the tilt. (No lamp warmth or meter glow since 23 Nov.)
+    `showMultWhy` tags "½ miss" / "foul: reset" on a drop; full at x12; `crackStreakMeter` when it drains) and the tilt. (No lamp warmth or meter glow since 23 Nov.)
     Between tables a short "Table N" banner.
   - **Results.** `round.cards` holds one `{pts, tricks}` per cleared table; `round.bestMult`, `round.bestShot`. Card
     (`trickFinalHtml`): points, tables cleared and best multiplier, best shot, the rank line, "Practice run" (or "New

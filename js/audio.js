@@ -98,9 +98,12 @@ function playChord() {
 // synthwave groove in A minor, after the vertical layering in Tetris Effect, Lumines and Rez rather than a tune that
 // bounces. Only the multiplier moves it, never the clock (23 Nov playtest). arcadeTick runs every 30 ms and schedules arcadeStep 16ths ARC_AHEAD seconds ahead on the
 // audio clock. The run drives it:
-// - the tempo rises with the multiplier (112 bpm at x1, 6 more per step, 136 from x5), and a low-pass filter over the
-//   synths opens with it (about 700 Hz at x1, wide open by x4);
-// - layers come in by multiplier: kick, rolling 16th bass, pad and off-beat hats from the start; an arpeggio from
+// - everything below reads the multiplier on the song's own scale m, 1 to 5: since 28 Nov m = 1 + 4 multHeat(mult), so
+//   the song builds all the way to x12 instead of topping out at x5 (x1.5 m1.65, x2 m2.1, x3 m2.8, x5 m3.6, x8 m4.3,
+//   x12 m5). The thresholds below are on m;
+// - the tempo rises with it (112 bpm at m1, 6 more per step, 136 at m5), and a low-pass filter over the
+//   synths opens with it (about 700 Hz at m1, wide open by m4.2);
+// - layers come in by m: kick, rolling 16th bass, pad and off-beat hats from the start; an arpeggio from
 //   x1.5; a clap and 16th hats from x2; a sparse lead from x3; an open hat from x4; and a snare that builds (from
 //   x2.5 under the clap, ghost notes from x3, a roll into every fourth bar from x3.5, into every second bar from x4.5);
 // - the multiplier going up gives the filter a push and a breath of air; going down drops the drums out until the
@@ -165,7 +168,7 @@ const arcCut = m => Math.min(9000, 700 * Math.pow(2.2, m - 1));
 function arcadeTick() {
   if (!audio || audio.state !== 'running' || !round?.trick || round.done || !musicOn || muted || document.hidden) { ARC.next = 0; ARC.step = 0; ARC.dropTo = -1; ARC.mult = hs?.mult || 1; return; }   // (each run starts from the top)
   if (!arcadeBus) arcadeNodes();
-  const now = audio.currentTime, mult = hs?.mult || 1, m = Math.min(mult, 5), s16 = 15 / arcBpm(m);
+  const now = audio.currentTime, mult = hs?.mult || 1, m = 1 + 4 * multHeat(mult), s16 = 15 / arcBpm(m);
   arcEcho.delayTime.setTargetAtTime(3 * s16, now, 0.3);   // the echo stays a dotted 8th as the tempo moves
   if (ARC.next < now) ARC.next = now + 0.05;
   const cut = arcCut(m), fq = arcSynth.frequency;
@@ -315,7 +318,8 @@ const sfx = {
     ns.forEach((f, k) => { tone(f, 0.22, 0.05, 'triangle', 1, k * (s <= 10 ? 0.09 : 0.12), 0.35); tone(f * 2, 0.15, 0.015, 'sine', 1, k * (s <= 10 ? 0.09 : 0.12) + 0.01, 0.4); });
   },
   ding(m = 2) {
-    const base = m >= 3 ? 1046.5 : m >= 2.5 ? 880 : m >= 2 ? 783.99 : 659.25;   // (x3 and over: C6)
+    // the root climbs with the multiplier, on up to x12 since 28 Nov (it stopped at C6 from x3): D6 x5, E6 x7, G6 x9, A6 x12
+    const base = m >= 12 ? 1760 : m >= 9 ? 1567.98 : m >= 7 ? 1318.51 : m >= 5 ? 1174.66 : m >= 3 ? 1046.5 : m >= 2.5 ? 880 : m >= 2 ? 783.99 : 659.25;
     [1, 1.25, 1.5, 2].forEach((r, i) => { tone(base * r, 0.55 + 0.12 * i, 0.045, 'triangle', 1, i * 0.05, 0.6); tone(base * r * 2, 0.4, 0.014, 'sine', 1, i * 0.05 + 0.012, 0.7); });
     noise(0.45, 0.03, 7000, 'highpass', 0.08, 0.5);
   },

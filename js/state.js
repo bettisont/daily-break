@@ -59,6 +59,11 @@ const streakMult = n => n < 1 ? 1 : Math.min(3, 1 + 0.5 * (n - 1));
 const TRICK_PTS = { pot: 100, part: 200, long: 150, rocket: 100, catapult: 100 }, LONG_D = 600;   // rocket: a full-power shot that pots; catapult: a pot that went under the cat (23 Nov); points only too
 const TRIAL_S = 120;
 const MULT = { pot: 0.5, trick: 0.1, gold: 0.2 };
+// How hot a multiplier feels, 0 at x1 to 1 at MULT_TOP (28 Nov playtest: someone reached x12, and the music, the
+// meter's colour and its bar had all topped out at x5, eight pots in). On a log curve, so the first pots still
+// change a lot and every step up to x12 still adds something: x2 0.28, x3 0.44, x5 0.65, x8 0.84, x12 1.
+const MULT_TOP = 12;
+const multHeat = m => clamp(Math.log(Math.max(1, m)) / Math.log(MULT_TOP), 0, 1);
 const roundMult = m => Math.round(m * 100) / 100;
 const fmtMult = m => `×${roundMult(m)}`;
 const trickFlag = new URLSearchParams(location.search).has('trick');

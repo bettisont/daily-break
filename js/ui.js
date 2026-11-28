@@ -86,7 +86,8 @@ function timeCall(s) {
   sfx.timeCall(s); buzz(s <= 10 ? [20, 40, 20] : 15);
   setTimeout(() => el.remove(), 2000);
 }
-// Trick scoring's multiplier meter (22 Nov): the multiplier, and a bar under it that fills from x1 to x5; the whole
+// Trick scoring's multiplier meter (22 Nov): the multiplier, and a bar under it that fills from x1 to MULT_TOP (x12,
+// on multHeat's curve; it was full at x5 until 28 Nov); the whole
 // cell heats up gradually on the way (--heat, index.html). Built once and updated, so its
 // animations aren't restarted every update.
 function updateStreakMeter(m) {
@@ -106,9 +107,9 @@ function updateStreakMeter(m) {
     };
     if (from === m) show(m); else requestAnimationFrame(step);
   }
-  el.style.setProperty('--heat', clamp((m - 1) / 4, 0, 1).toFixed(3));
+  el.style.setProperty('--heat', multHeat(m).toFixed(3));
   sx.parentElement.classList.toggle('hot', m > 1);
-  $('smFill').style.width = `${Math.min(1, (m - 1) / 4) * 100}%`;   // (no cap on the multiplier; the bar is full at x5)
+  $('smFill').style.width = `${multHeat(m) * 100}%`;   // (no cap on the multiplier; the bar is full at x12)
   el.classList.toggle('max', m >= 3);
 }
 // Why the multiplier just changed: small tags under the meter ("+0.5 pot · +0.1 bank · +0.2 golden", or "½ miss"),

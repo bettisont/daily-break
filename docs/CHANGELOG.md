@@ -4,6 +4,17 @@ Newest first. One entry per dated change: what changed, why, and the key numbers
 `HANDOFF.md`; this is the history, including things that were tried and taken out (most are still in the git
 history under the commit named).
 
+## 28 Nov 2026: the multiplier keeps building to x12
+
+- **The music, the meter's colour and its bar build all the way to x12** (playtest: someone reached x12, and it had
+  all topped out at x5, eight pots in, so the best stretch of a run got no more reward). One curve for all of them,
+  `multHeat` (state.js): log(mult) / log(MULT_TOP 12), 0 at x1 to 1 at x12, so the first pots still change a lot (x2
+  0.28, x3 0.44, x5 0.65, x8 0.84). The song reads the multiplier as m = 1 + 4 multHeat (the old 1-5 scale its layers
+  were written on), so its layers now come in at about: arpeggio x1.5, clap and 16th hats x2, snare x3, lead x3.5, a
+  roll every 4th bar x4.5, open hats x6.5, a roll every 2nd bar x9, and the tempo reaches 136 bpm at x12 (was x5). The
+  "mult up" jingle's note climbs on to x12 too (D6 x5, E6 x7, G6 x9, A6 x12; it stopped at C6 from x3). Scoring is
+  unchanged.
+
 ## 28 Nov 2026: no more getting stuck zoomed in
 
 - **The page can't be zoomed, and snaps back if it is** (report with a screenshot: the phone zoomed in mid-run and
