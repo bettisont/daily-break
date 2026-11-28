@@ -76,7 +76,9 @@ upcoming day. Gate the change behind a date in `RULES` (`js/core.js`) instead, s
     synthwave groove in A minor that follows only the multiplier, never the clock. `ARC_SONG`: eight 4-bar sections
     over three progressions (`ARC_PROG`: Am7-Fmaj7-Dm7-Em7, Fmaj7-G-Em7-Am7, Dm7-Am7-Bbmaj7-E), with an arpeggio
     shape per section (`ARC_ARPS`) and a sparse lead (`ARC_LEAD`). The song reads the multiplier on its own 1-5 scale, m = 1 + 4 `multHeat`(mult)
-    (since 28 Nov: it builds to x12, see `MULT_TOP`). Tempo `arcBpm`: 112 at m1, +6 per step, 136 at m5 (x12).
+    (since 28 Nov: it builds to x12, see `MULT_TOP`). Lifts (28 Nov): past x5, x8
+    and x12 (`ARC_LIFTS`) the music cuts out to the next beat over a riser and lands with a crash (`arcLand`), bringing a
+    layer that only plays from there (x5 arp sparkle, x8 lead an octave up, x12 off-beat chord stabs). Tempo `arcBpm`: 112 at m1, +6 per step, 136 at m5 (x12).
     Drums go to `arcadeBus`; synths through `arcPump` (ducked under each kick) and `arcSynth`, a low-pass that opens
     with the multiplier (`arcCut`: about 700 Hz at m1, wide open by m4.2, about x6.5); the arp and lead feed a dotted-8th echo
     (`arcEcho`, kept in time as the tempo moves). Layers: kick, rolling bass, pad and off-beat hats always; arp from

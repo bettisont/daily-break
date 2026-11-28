@@ -4,6 +4,15 @@ Newest first. One entry per dated change: what changed, why, and the key numbers
 `HANDOFF.md`; this is the history, including things that were tried and taken out (most are still in the git
 history under the commit named).
 
+## 28 Nov 2026: the music lifts at x5, x8 and x12
+
+- **Milestone lifts** (playtest: a high multiplier should feel better to be on; flames were tried first and dropped:
+  they didn't look good). Climbing past x5, x8 or x12 (`ARC_LIFTS`) cuts the music out to the next beat, at least half
+  a beat, with a riser over the silence, and it slams back on the beat with a crash, a boom and the filter thrown open
+  (`arcLand`). Each brings a layer that only plays from there: x5 a sparkle an octave over the arpeggio, x8 the lead
+  doubled an octave up, x12 off-beat chord stabs. Every climb past a milestone lifts again; a drop mid-lift calls it
+  off (`arcLiftOff`). Music only: no scoring change.
+
 ## 28 Nov 2026: the multiplier keeps building to x12
 
 - **The music, the meter's colour and its bar build all the way to x12** (playtest: someone reached x12, and it had
