@@ -3,8 +3,7 @@
 // the table burn:
 //   x2   a small flicker of flame over the Mult box, a warm glow behind it
 //   x3   proper flames on the box; the rails start to glow
-//   x4+  flames rise off the rails (a warm band on the felt's edge was tried and dropped: boxy round the pockets,
-//        and it could hide balls against the cushions)
+//   x4+  flames rise off the rails, and the felt's edge warms
 //   x6+  embers drift up over the felt
 //   x10+ white-hot cores and blue tips on the box's flames
 // A miss or a foul turns the flames still burning to smoke. Nothing flashes (23 Nov playtests): the fire grows, breathes
@@ -145,6 +144,11 @@ function flameFrame(now) {
     if (ol.round) { const [[x0, y0], , [x1, y1]] = ol.pts; c.beginPath(); c.roundRect(x0, y0, x1 - x0, y1 - y0, 26 * ol.S); } else path(ol.pts);
     c.stroke(); c.stroke();
     c.shadowBlur = 0;
+    // the felt's edge warms, as if lit by the fire round it (a soft band just inside the cushions)
+    c.save(); path(ol.felt); c.clip();
+    c.strokeStyle = `rgba(255,110,60,${a * 0.1})`;
+    for (const w of [70, 46, 26]) { c.lineWidth = w * ol.S * (0.6 + hv * 0.6); path(ol.felt); c.stroke(); }
+    c.restore();
   }
   // a warm glow behind the Mult box from x2
   if (hv > 0.22) {
