@@ -882,7 +882,7 @@ function showTally([baseLabel, base, baseWhy], items, muls, gain, multFrom = met
       pop('win');
       if (label === 'Mult') {
         box.classList.add('hot'); musicFollow(m);
-        if (call) slamWord(call[1], call[2], box, 'mult');   // MULT SPREE! (a NICE / HUGE / INSANE for the points follows it)
+        if (call) slamWord(call[1], call[2], box);   // MULT SPREE! (a NICE / HUGE / INSANE for the points follows it)
         bigMoment(m, gain, box, call ? 700 : 0);
       }
       sfx.ding(m);
@@ -925,9 +925,9 @@ function bigMoment(m, gain, box, wait = 0) {
   if (big) { if (wait) tally?.timers.push(setTimeout(() => slamWord(big[1], big[2], box.isConnected ? box : null), wait)); else slamWord(big[1], big[2], box); }
 }
 // a word slammed in under the tally (or near the top of the table before it's up), gone in about a second
-function slamWord(word, lvl, box = document.querySelector('#tally .tn'), cls = '') {
+function slamWord(word, lvl, box = document.querySelector('#tally .tn')) {
   const el = document.createElement('div'), cr = canvas.getBoundingClientRect(), r = box?.getBoundingClientRect();
-  el.className = `bigword l${lvl}${cls ? ' ' + cls : ''}`; el.textContent = word;
+  el.className = `bigword l${lvl}`; el.textContent = word;
   el.style.left = `${r ? r.left + r.width / 2 : cr.left + cr.width / 2}px`; el.style.top = `${r ? r.bottom + 46 : cr.top + cr.height * 0.55}px`;   // (no anchor: below the tally, which is in the top quarter)
   document.body.appendChild(el);
   setTimeout(() => { sfx.slam(lvl); buzz(lvl >= 2 ? [25, 30, 40] : 20); }, 40);
