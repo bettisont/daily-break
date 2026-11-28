@@ -12,7 +12,7 @@ history under the commit named).
   new multiplier lands; the landing waits for that beat when it's a little later. Measured: the music comes back within
   about 60 ms of the landing (a 16th is about 120 ms). The silence before it is now one beat.
 - **Milestone callouts**, like ROCKET! and CATAPULT!: MULT SPREE! (x5), MULT FRENZY! (x8), MULT MANIA! (x12)
-  (`MULT_CALLS`), slammed in as the multiplier lands; a NICE / HUGE / INSANE for the points follows 0.7 s later.
+  (`MULT_CALLS`), in light blue (`.bigword.mult`), slammed in as the multiplier lands; a NICE / HUGE / INSANE for the points follows 0.7 s later.
 - **A tap or a drag on the table no longer cuts the tally short** (playtest: aiming straight away looked like it
   cancelled the points; they were always added, only the tally was cut). Only pulling the cue for the next shot
   finishes it now. A cut-short tally calls off a lift not yet landed.

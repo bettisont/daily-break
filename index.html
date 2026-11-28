@@ -309,6 +309,8 @@
   /* big moments: a frame of white on a big multiplier, and a word slammed in under the tally (bigMoment) */
   .bigword{position:fixed;z-index:6;pointer-events:none;white-space:nowrap;font:400 34px var(--disp,'DM Sans');letter-spacing:.04em;color:#fff;padding:2px 14px;transform:translate(-50%,-50%) rotate(-6deg);text-shadow:3px 3px 0 #05040c;animation:bigword 1.1s cubic-bezier(.2,1.6,.4,1) forwards}
   .bigword.l1{color:var(--cyan,#35e0e8)} .bigword.l2{color:var(--amber,#ffc94a);font-size:42px} .bigword.l3{color:var(--pink,#ff3d8b);font-size:52px}
+  /* the multiplier's milestone callouts (MULT SPREE! ...): light blue, whatever their size (28 Nov playtest) */
+  .bigword.mult{color:#9fdcff}
   @keyframes bigword{0%{opacity:0;scale:2.6}14%{opacity:1;scale:1}75%{opacity:1;scale:1}100%{opacity:0;scale:1.08}}
   /* the trial's result card: the score counts up, badges for the best multiplier, tables and best shot */
   .badges{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
