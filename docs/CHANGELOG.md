@@ -4,17 +4,6 @@ Newest first. One entry per dated change: what changed, why, and the key numbers
 `HANDOFF.md`; this is the history, including things that were tried and taken out (most are still in the git
 history under the commit named).
 
-## 28 Nov 2026: the multiplier sets the table on fire
-
-- **Flames that grow with the multiplier** (playtest: a high multiplier should feel better to be on), on the same
-  curve as the music and meter (`multHeat`, to x12). `js/flames.js` draws on its own canvas (`#fx`, z-index 2: over
-  the table, under the info row, the header's chips, the tally and cards; never takes a touch), following the Mult
-  box and the real rail of whichever table shape, through the camera. x2: a flicker over the Mult box; x3: flames on
-  the box, the rails glow; x4+: flames rise off the rails and the felt's edge warms; x6+: embers over the felt; x10+:
-  white-hot cores and blue tips. A drop turns the flames to smoke. No flashing; it grows and dies back smoothly. Timed
-  run only; sleeps when there's nothing to draw; at most 420 particles, at up to 1.5x pixels. Reduced motion: glows
-  only. Tried first as a standalone prototype.
-
 ## 28 Nov 2026: the multiplier keeps building to x12
 
 - **The music, the meter's colour and its bar build all the way to x12** (playtest: someone reached x12, and it had
