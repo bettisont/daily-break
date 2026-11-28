@@ -14,7 +14,8 @@ function toWorld(e) {
 let drag = null;
 stage.addEventListener('pointerdown', e => {
   ensureAudio();
-  finishTally();   // a tap finishes a running tally (and still aims, targets or hurries the balls as usual)
+  // (28 Nov playtest: a tap or a drag to aim no longer cuts the tally short, which looked like losing the points;
+  // it plays on while you aim, and only pulling the cue for the next shot finishes it)
   if (phase === 'moving') { if (movingT > 0.8 && !(cine && cine.hold > 0)) ffwd = true; return; }   // tap to hurry the balls along
   if (phase === 'replay') { replay.T = replay.endT; return; }   // tap to skip the replay
   if (phase !== 'aim') return;

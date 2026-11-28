@@ -196,7 +196,7 @@ function newRound(seed, ranked) {
   document.body.classList.toggle('trial', round.trick);   // the trial's arcade lettering (index.html)
   hs = { points: 0, streak: 0, mult: 1 }; shownPts = 0; trialLeft = TRIAL_S; lastShot = false; meterShown = 1; multWhy = null;
   $('course').textContent = `${courseName(seed)} · ${isDailySeed(seed) && ranked ? dayLabel(seed) : 'practice'}`;
-  tshot = null; thole = { pts: 0, tricks: [] }; endTally(); round.shotLog = []; $('card9').innerHTML = '';
+  tshot = null; thole = { pts: 0, tricks: [] }; endTally(); musicFollow(null); round.shotLog = []; $('card9').innerHTML = '';
   const saved = ranked ? ls(parKey(seed)) : null;
   if (!saved && resumeRun()) return;
   startHole(0);
@@ -760,6 +760,7 @@ function finishTally() { if (tally) endTally(); }
 function endTally() {
   if (!tally) return;
   tally.timers.forEach(clearTimeout); tally.el.remove(); tally = null;
+  musicFollow(null);   // the music follows the multiplier itself again (and a lift not yet landed is called off)
   document.querySelectorAll('.mchip').forEach(c => c.remove()); multWhy = null;
   updateUI();   // the meter shows the new multiplier (straight away if the tally was cut short)
   $('iLie')?.classList.remove('flash');
@@ -789,6 +790,7 @@ function showTally([baseLabel, base, baseWhy], items, muls, gain, multFrom = met
   el.innerHTML = `<div class="tn"><span class="tv">${fmtPts(base)}</span></div><div class="tl">${baseLabel}</div>`;
   document.body.appendChild(el);
   ptsHold = true;
+  musicFollow(multFrom);   // the music stays on the old multiplier until this tally applies the new one
   const n = el.querySelector('.tv'), box = el.querySelector('.tn'), tl = el.querySelector('.tl'), timers = [];
   tally = { el, timers, gain };
   const at = (ms, f) => timers.push(setTimeout(f, ms * TALLY_PACE));
@@ -869,15 +871,25 @@ function showTally([baseLabel, base, baseWhy], items, muls, gain, multFrom = met
       box.appendChild(chip);
       buzz(12);
     });
-    at(t + 250, () => spinTo(n, from, to, 480 * TALLY_PACE));
-    at(t + 760, () => {
+    // Past x5, x8 or x12 the music lifts as the new multiplier lands (28 Nov playtest: in sync with it): the lift is
+    // booked now, on the beat nearest the landing, and the landing waits for that beat if it's a little later
+    let late = 0;
+    const call = label === 'Mult' ? MULT_CALLS.find(([L]) => multFrom < L && m >= L) : null;
+    if (call) { const d = musicLift(multFrom, m, (t + 760) * TALLY_PACE / 1000); if (d > 0) late = d * 1000 / TALLY_PACE; }
+    at(t + 250 + late, () => spinTo(n, from, to, 480 * TALLY_PACE));
+    at(t + 760 + late, () => {
       chip.classList.add('melt'); setTimeout(() => chip.remove(), 280);
-      pop('win'); if (label === 'Mult') { box.classList.add('hot'); bigMoment(m, gain, box); }
+      pop('win');
+      if (label === 'Mult') {
+        box.classList.add('hot'); musicFollow(m);
+        if (call) slamWord(call[1], call[2], box);   // MULT SPREE! (a NICE / HUGE / INSANE for the points follows it)
+        bigMoment(m, gain, box, call ? 700 : 0);
+      }
       sfx.ding(m);
       buzz([12, 20, 12]);
     });
     now = to;
-    t += 950;
+    t += 950 + late;
   });
   // then the shot's score flies into the header's Points
   at(t + 300, () => {
@@ -903,10 +915,14 @@ function showTally([baseLabel, base, baseWhy], items, muls, gain, multFrom = met
 // shakes; and a big shot gets a word slammed in under the tally: NICE from
 // 1,000 points, HUGE from 2,500, INSANE from 6,000. Short and out of the way: gone in about a second.
 const BIG_WORDS = [[6000, 'INSANE', 3], [2500, 'HUGE', 2], [1000, 'NICE', 1]];
-function bigMoment(m, gain, box) {
+// Multiplier milestones (28 Nov playtest, like ROCKET! and CATAPULT!): climbing past x5, x8 or x12 slams one in as the
+// new multiplier lands, with the music's lift (audio.js ARC_LIFTS, the same three). The highest one passed is said.
+const MULT_CALLS = [[12, 'MULT MANIA!', 3], [8, 'MULT FRENZY!', 3], [5, 'MULT SPREE!', 2]];
+function bigMoment(m, gain, box, wait = 0) {
   if (m >= 3) fx.shake = Math.max(fx.shake, Math.min(9, 2 + m * 1.2));   // (the white flash with it went: 23 Nov playtest)
   const big = BIG_WORDS.find(([at]) => gain >= at);
-  if (big) slamWord(big[1], big[2], box);
+  // (after a milestone's callout, so the two words don't land on top of each other)
+  if (big) { if (wait) tally?.timers.push(setTimeout(() => slamWord(big[1], big[2], box.isConnected ? box : null), wait)); else slamWord(big[1], big[2], box); }
 }
 // a word slammed in under the tally (or near the top of the table before it's up), gone in about a second
 function slamWord(word, lvl, box = document.querySelector('#tally .tn')) {

@@ -4,6 +4,19 @@ Newest first. One entry per dated change: what changed, why, and the key numbers
 `HANDOFF.md`; this is the history, including things that were tried and taken out (most are still in the git
 history under the commit named).
 
+## 28 Nov 2026 (later): lifts in sync with the tally, milestone callouts, aiming doesn't cut the tally
+
+- **The music follows the multiplier as the tally shows it** (playtest: the drop should be in sync with the new
+  multiplier). It used to jump as the shot was scored, a second or two before the tally applied it. Now the tally holds
+  it on the old value (`musicFollow`) and books a milestone's lift (`musicLift`) on the beat nearest the moment the
+  new multiplier lands; the landing waits for that beat when it's a little later. Measured: the music comes back within
+  about 60 ms of the landing (a 16th is about 120 ms). The silence before it is now one beat.
+- **Milestone callouts**, like ROCKET! and CATAPULT!: MULT SPREE! (x5), MULT FRENZY! (x8), MULT MANIA! (x12)
+  (`MULT_CALLS`), slammed in as the multiplier lands; a NICE / HUGE / INSANE for the points follows 0.7 s later.
+- **A tap or a drag on the table no longer cuts the tally short** (playtest: aiming straight away looked like it
+  cancelled the points; they were always added, only the tally was cut). Only pulling the cue for the next shot
+  finishes it now. A cut-short tally calls off a lift not yet landed.
+
 ## 28 Nov 2026: the music lifts at x5, x8 and x12
 
 - **Milestone lifts** (playtest: a high multiplier should feel better to be on; flames were tried first and dropped:

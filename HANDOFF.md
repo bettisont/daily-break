@@ -68,7 +68,8 @@ upcoming day. Gate the change behind a date in `RULES` (`js/core.js`) instead, s
     clearest band, `tallyBand`): "100 POT", each "+200 BANK" flying in, then "x2 GOLDEN" and "x3.7 STREAK" (with
     `#iLie` flashing) spinning the number like reels (`spinTo`) to land with `sfx.ding` (tuned roots) and a golden bloom,
     then the score flies into `#ptsVal` (`ptsHold` holds the count-up until then). Every step's from/to is worked out
-    up front. A tap on the table or a pull finishes it (`finishTally`); the clock waits for it. `logShot` keeps each
+    up front. Pulling the cue for the next shot finishes it (`finishTally`); since 28 Nov a tap or
+    drag on the table doesn't (it plays on while you aim). The clock waits for it. `logShot` keeps each
     shot's breakdown (`TRICK_WHY`, the sum) in `round.shotLog` (newest first, at most 30), shown by tapping the Points
     chip or pressing P (`showShotLog`; a one-off tip, `dailybreak:shotLogTip`). Text on the table only for something
     going wrong (scratch, miscue, pushed off line, rattled out); a foul says "multiplier lost".
@@ -76,9 +77,11 @@ upcoming day. Gate the change behind a date in `RULES` (`js/core.js`) instead, s
     synthwave groove in A minor that follows only the multiplier, never the clock. `ARC_SONG`: eight 4-bar sections
     over three progressions (`ARC_PROG`: Am7-Fmaj7-Dm7-Em7, Fmaj7-G-Em7-Am7, Dm7-Am7-Bbmaj7-E), with an arpeggio
     shape per section (`ARC_ARPS`) and a sparse lead (`ARC_LEAD`). The song reads the multiplier on its own 1-5 scale, m = 1 + 4 `multHeat`(mult)
-    (since 28 Nov: it builds to x12, see `MULT_TOP`). Lifts (28 Nov): past x5, x8
-    and x12 (`ARC_LIFTS`) the music cuts out to the next beat over a riser and lands with a crash (`arcLand`), bringing a
-    layer that only plays from there (x5 arp sparkle, x8 lead an octave up, x12 off-beat chord stabs). Tempo `arcBpm`: 112 at m1, +6 per step, 136 at m5 (x12).
+    (since 28 Nov: it builds to x12, see `MULT_TOP`). The music follows the
+    multiplier as the tally applies it (`musicFollow`). Lifts (28 Nov): past x5, x8 and x12 (`ARC_LIFTS`) the tally books
+    one (`musicLift`) on the beat nearest its new multiplier's landing, and lands with it: a beat of silence over a
+    riser, then a crash (`arcLand`) and a layer that only plays from there (x5 arp sparkle, x8 lead an octave up, x12
+    off-beat chord stabs), with a callout (`MULT_CALLS`: MULT SPREE! / MULT FRENZY! / MULT MANIA!). Tempo `arcBpm`: 112 at m1, +6 per step, 136 at m5 (x12).
     Drums go to `arcadeBus`; synths through `arcPump` (ducked under each kick) and `arcSynth`, a low-pass that opens
     with the multiplier (`arcCut`: about 700 Hz at m1, wide open by m4.2, about x6.5); the arp and lead feed a dotted-8th echo
     (`arcEcho`, kept in time as the tempo moves). Layers: kick, rolling bass, pad and off-beat hats always; arp from
