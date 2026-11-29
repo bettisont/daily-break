@@ -86,12 +86,13 @@ function timeCall(s) {
   sfx.timeCall(s); buzz(s <= 10 ? [20, 40, 20] : 15);
   setTimeout(() => el.remove(), 2000);
 }
-// Trick scoring's multiplier meter (22 Nov): the multiplier, and a bar under it that fills from x1 to x5; the whole
+// Trick scoring's multiplier meter (22 Nov): the multiplier, and a bar under it through the current level (multLevel,
+// 28 Nov; it filled x1-x5, then x1-x12); the whole
 // cell heats up gradually on the way (--heat, index.html). Built once and updated, so its
 // animations aren't restarted every update.
 function updateStreakMeter(m) {
   const el = $('iLie');
-  if (!$('smX')) el.innerHTML = 'Mult<b><span id="smX"></span></b><span class="smbar"><i id="smFill"></i></span>';   // (was "Streak" until 23 Nov)
+  if (!$('smX')) el.innerHTML = 'Mult<span id="smLv" class="lvb"></span><b><span id="smX"></span></b><span class="smbar"><i id="smFill"></i></span>';   // (was "Streak" until 23 Nov)
   // the number counts to its new value in tenths rather than jumping (23 Nov playtest), and the cell heats up (--heat)
   const sx = $('smX');
   if (sx.to !== m) {
@@ -106,10 +107,25 @@ function updateStreakMeter(m) {
     };
     if (from === m) show(m); else requestAnimationFrame(step);
   }
-  el.style.setProperty('--heat', clamp((m - 1) / 4, 0, 1).toFixed(3));
+  el.style.setProperty('--heat', multHeat(m).toFixed(3));
   sx.parentElement.classList.toggle('hot', m > 1);
-  $('smFill').style.width = `${Math.min(1, (m - 1) / 4) * 100}%`;   // (no cap on the multiplier; the bar is full at x5)
   el.classList.toggle('max', m >= 3);
+  // Levels (28 Nov playtest): the bar runs through the current level (x1-x3, x3-x6, x6-x10, then every +4), with a badge,
+  // and the number, the bar and the badge take the level's colour. Reaching the next level, the bar fills, pops and
+  // starts again; dropping back, it drains to where you are in the lower level and the badge ticks down.
+  const L = multLevel(m), fill = $('smFill'), was = el.lv || 1;
+  el.lv = L.lv;
+  $('smLv').textContent = `LV ${L.lv}`;
+  for (let i = 1; i <= 4; i++) el.classList.toggle(`lv${i}`, Math.min(L.lv, 4) === i);
+  clearTimeout(el.lvT);
+  if (L.lv > was) {
+    fill.style.width = '100%';
+    el.lvT = setTimeout(() => {
+      fill.style.transition = 'none'; fill.style.width = '0%'; void fill.offsetWidth; fill.style.transition = '';
+      fill.style.width = `${L.k * 100}%`;
+      el.classList.remove('lvup'); void el.offsetWidth; el.classList.add('lvup');
+    }, 380);
+  } else fill.style.width = `${L.k * 100}%`;
 }
 // Why the multiplier just changed: small tags under the meter ("+0.5 pot · +0.1 bank · +0.2 golden", or "½ miss"),
 // fading in and out on their own.

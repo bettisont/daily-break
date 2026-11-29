@@ -4,6 +4,90 @@ Newest first. One entry per dated change: what changed, why, and the key numbers
 `HANDOFF.md`; this is the history, including things that were tried and taken out (most are still in the git
 history under the commit named).
 
+## 29 Nov 2026 (night): more for the multiplier to multiply, from today
+
+- **New flat points, all multiplied** (playtest: the multiplier scaled well but the points it applies to didn't),
+  behind `RULES.MORE_POINTS_FROM` (2026-11-29: from today, on purpose, shipped at about 01:30 UTC when the live tally
+  had no runs for 29 or 30 Nov yet; time zones still on 28 Nov keep the old scoring for that day; practice gets it too). `MORE_PTS` (state.js), in `scoreTrick` and the tally: **Clear** +200 a ball for the shot that clears the
+  table; **Run-out** +500 more if the table had no miss or foul (`thole.missed`); **Quick** +100 for a pot within
+  `QUICK_S` 4 s of clock time (it only runs while aiming; `aimFrom`, not the run's first shot); **multi-ball** pots
+  escalate (`extraPts`: double +200, triple +600, four +1,200; was +200 a ball); **Double bank** +500 for a ball potted
+  off two or more cushions (in place of a bank's 200). The multiplier's own rises are unchanged.
+- **NICE / HUGE / INSANE move up with it** (`BIG_WORDS_MORE`: 3,000 / 6,000 / 15,000, were 1,000 / 2,500 / 6,000), so
+  they stay as rare. Measured on 165 automated shots scored both ways: the bonuses make a shot 2.5-3x (median 324 ->
+  880); at the old thresholds NICE would have come up on 47% of scoring shots (15% before), HUGE on 19% (3%).
+- New test `trialplus`: the timed-run check on a practice course, where the new bonuses apply (`trial` still checks
+  today's rules on today's course).
+
+## 29 Nov 2026 (evening): an ambience that builds with the levels, a lift on every level-up, mult callouts of their own
+
+- **Ambience** (playtest: the visuals should get more exciting with each level): `drawAmbience` (render.js), between the
+  room and the table, from level 2: the room lights up round the table in the level's colour, the table's rim gets a
+  halo, and from level 4 slow beams sweep the room. It throbs softly on the music's kick (`beatPulse`; breathes slowly
+  with the music off), dims in a lift's silence, and follows the multiplier the music plays to, so a level-up lights
+  the room with the drop. Grows and fades smoothly; nothing flashes. Timed run only.
+- **The music lifts on every level-up** (was only x3 / x6 / x10; the levels go on every +4): `musicLift` checks
+  `multLevel`. The new layers still stop at x10.
+- **Mult callouts look different from the points words** (playtest): `multCallout` shoots out of the Mult meter and
+  lands under the tally as a "hot rush" (chosen from six mock-ups): an italic word filled white to gold to the
+  level's colour, with speed lines streaking out either side. No level or multiplier on it (playtest). Names by level: MULT SPREE!, MULT FRENZY!, MULT MANIA!, then MULT MAYHEM! (x14), OVERDRIVE! (x18),
+  UNSTOPPABLE! beyond.
+
+## 29 Nov 2026 (later): milestones brought down to x3 / x6 / x10
+
+- **Slam-in words always fit the screen** (playtest: MULT FRENZY! ran off a phone's edges): `slamWord` shrinks a word
+  wider than the screen (with room for its swell and tilt) and keeps it centred within it. Checked on 320 px and 390 px
+  screens; words that already fit (INSANE...) keep their size.
+
+- **Level-ups, music lifts and callouts at x3, x6 and x10** (were x5, x8, x12; then every +4: x14, x18...), so most
+  runs reach one (playtest). `MULT_STEPS`, `ARC_LIFTS`, `MULT_CALLS` and the music's milestone layers moved together:
+  MULT SPREE! x3, MULT FRENZY! x6, MULT MANIA! x10. The music's gradual build (tempo, filter: `multHeat`) still runs
+  to x12.
+
+## 29 Nov 2026: multiplier levels, heat trails, a warming aim line
+
+- **Multiplier levels** (playtest: a high multiplier should feel good; the bar was nearly full from x8 and stuck at
+  x12). `multLevel` (state.js): level 1 is x1-x5, 2 is x5-x8, 3 is x8-x12, then every +4. The meter's bar runs through
+  the current level and a badge says which (LV 2); reaching the next, the bar fills, the cell pops (`lvup`) and the bar
+  starts again; dropping back, it drains and the badge ticks down. The number, badge and bar take the level's colour:
+  cream, amber, pink, then from x12 a slow gold shimmer across the number (no flashing).
+- **Heat trails**: from x3, every rolling ball leaves a short soft trail (a third of a second) in the level's colour,
+  stronger each level (`drawHeatTrails`, render.js). Timed run only.
+- **The aim line warms** from cream towards gold as the multiplier climbs (`guideRgb`, on `multHeat`'s curve).
+
+## 28 Nov 2026 (later): lifts in sync with the tally, milestone callouts, aiming doesn't cut the tally
+
+- **The music follows the multiplier as the tally shows it** (playtest: the drop should be in sync with the new
+  multiplier). It used to jump as the shot was scored, a second or two before the tally applied it. Now the tally holds
+  it on the old value (`musicFollow`) and books a milestone's lift (`musicLift`) on the beat nearest the moment the
+  new multiplier lands; the landing waits for that beat when it's a little later. Measured: the music comes back within
+  about 60 ms of the landing (a 16th is about 120 ms). The silence before it is now one beat.
+- **Milestone callouts**, like ROCKET! and CATAPULT!: MULT SPREE! (x5), MULT FRENZY! (x8), MULT MANIA! (x12)
+  (`MULT_CALLS`), slammed in as the multiplier lands; a NICE / HUGE / INSANE for the points follows 0.7 s later.
+- **A tap or a drag on the table no longer cuts the tally short** (playtest: aiming straight away looked like it
+  cancelled the points; they were always added, only the tally was cut). Only pulling the cue for the next shot
+  finishes it now. A cut-short tally calls off a lift not yet landed.
+
+## 28 Nov 2026: the music lifts at x5, x8 and x12
+
+- **Milestone lifts** (playtest: a high multiplier should feel better to be on; flames were tried first and dropped:
+  they didn't look good). Climbing past x5, x8 or x12 (`ARC_LIFTS`) cuts the music out to the next beat, at least half
+  a beat, with a riser over the silence, and it slams back on the beat with a crash, a boom and the filter thrown open
+  (`arcLand`). Each brings a layer that only plays from there: x5 a sparkle an octave over the arpeggio, x8 the lead
+  doubled an octave up, x12 off-beat chord stabs. Every climb past a milestone lifts again; a drop mid-lift calls it
+  off (`arcLiftOff`). Music only: no scoring change.
+
+## 28 Nov 2026: the multiplier keeps building to x12
+
+- **The music, the meter's colour and its bar build all the way to x12** (playtest: someone reached x12, and it had
+  all topped out at x5, eight pots in, so the best stretch of a run got no more reward). One curve for all of them,
+  `multHeat` (state.js): log(mult) / log(MULT_TOP 12), 0 at x1 to 1 at x12, so the first pots still change a lot (x2
+  0.28, x3 0.44, x5 0.65, x8 0.84). The song reads the multiplier as m = 1 + 4 multHeat (the old 1-5 scale its layers
+  were written on), so its layers now come in at about: arpeggio x1.5, clap and 16th hats x2, snare x3, lead x3.5, a
+  roll every 4th bar x4.5, open hats x6.5, a roll every 2nd bar x9, and the tempo reaches 136 bpm at x12 (was x5). The
+  "mult up" jingle's note climbs on to x12 too (D6 x5, E6 x7, G6 x9, A6 x12; it stopped at C6 from x3). Scoring is
+  unchanged.
+
 ## 28 Nov 2026: no more getting stuck zoomed in
 
 - **The page can't be zoomed, and snaps back if it is** (report with a screenshot: the phone zoomed in mid-run and

@@ -98,16 +98,29 @@ function playChord() {
 // synthwave groove in A minor, after the vertical layering in Tetris Effect, Lumines and Rez rather than a tune that
 // bounces. Only the multiplier moves it, never the clock (23 Nov playtest). arcadeTick runs every 30 ms and schedules arcadeStep 16ths ARC_AHEAD seconds ahead on the
 // audio clock. The run drives it:
-// - the tempo rises with the multiplier (112 bpm at x1, 6 more per step, 136 from x5), and a low-pass filter over the
-//   synths opens with it (about 700 Hz at x1, wide open by x4);
-// - layers come in by multiplier: kick, rolling 16th bass, pad and off-beat hats from the start; an arpeggio from
+// - everything below reads the multiplier on the song's own scale m, 1 to 5: since 28 Nov m = 1 + 4 multHeat(mult), so
+//   the song builds all the way to x12 instead of topping out at x5 (x1.5 m1.65, x2 m2.1, x3 m2.8, x5 m3.6, x8 m4.3,
+//   x12 m5). The thresholds below are on m;
+// - the tempo rises with it (112 bpm at m1, 6 more per step, 136 at m5), and a low-pass filter over the
+//   synths opens with it (about 700 Hz at m1, wide open by m4.2);
+// - layers come in by m: kick, rolling 16th bass, pad and off-beat hats from the start; an arpeggio from
 //   x1.5; a clap and 16th hats from x2; a sparse lead from x3; an open hat from x4; and a snare that builds (from
 //   x2.5 under the clap, ghost notes from x3, a roll into every fourth bar from x3.5, into every second bar from x4.5);
 // - the multiplier going up gives the filter a push and a breath of air; going down drops the drums out until the
 //   next bar but one (the Lumines-style "burst"), with the filter pulled low, and they come back on the downbeat;
-// - the pad and bass duck under every kick (sidechain pump), and a reverse-cymbal swell leads into every fourth bar.
+// - the pad and bass duck under every kick (sidechain pump), and a reverse-cymbal swell leads into every fourth bar;
+// - the music follows the multiplier as the shot's tally shows it (musicFollow: the old value until the tally applies
+//   the new one), not the moment the shot is scored, a second or two earlier;
+// - the lift (28 Nov playtest: a high multiplier should feel better to be on): every multiplier level-up (multLevel:
+//   x3, x6, x10, then every +4; since 29 Nov every one, not just the first three), the tally books it (musicLift) for the moment its new multiplier lands, moved to the nearest beat:
+//   the music cuts out for the beat before, with a riser over the silence, and slams back on that beat with a crash, a
+//   boom and the filter thrown open, bringing in a layer that only plays from there: x3 a sparkle an octave over the
+//   arpeggio, x6 the lead doubled an octave up, x10 off-beat chord stabs. The tally lands with it, with a callout.
+//   (The layers stop at x10; later level-ups still lift.) Each climb past a level lifts again; a drop or a cut-short
+//   tally calls it off.
 // ARC_SONG: eight 4-bar sections (64 s) over three progressions; the arpeggio's shape changes each section.
-const ARC = { next: 0, step: 0, timer: null, mult: 1, cut: 0, dropTo: -1 }, ARC_AHEAD = 0.15;
+const ARC = { next: 0, step: 0, timer: null, mult: 1, cut: 0, dropTo: -1, abs: 0, follow: null, lift: null }, ARC_AHEAD = 0.15;
+const ARC_BUS = 0.55;
 const arcBpm = m => 112 + (m - 1) * 6;
 const mtof = n => 440 * Math.pow(2, (n - 69) / 12);
 // chords as MIDI notes (low to high), one per bar
@@ -131,7 +144,7 @@ let arcadeBus = null, arcSynth = null, arcPump = null, arcDelay = null, arcEcho 
 function arcadeNodes() {
   // drums go straight to arcadeBus; synths go through the pump (sidechain) and the multiplier's filter; the arp and lead
   // also feed a dotted-8th echo
-  arcadeBus = audio.createGain(); arcadeBus.gain.value = 0.55; arcadeBus.connect(master);
+  arcadeBus = audio.createGain(); arcadeBus.gain.value = ARC_BUS; arcadeBus.connect(master);
   arcSynth = audio.createBiquadFilter(); arcSynth.type = 'lowpass'; arcSynth.Q.value = 3; arcSynth.frequency.value = 700;
   arcSynth.connect(arcadeBus);
   arcPump = audio.createGain(); arcPump.connect(arcSynth);
@@ -149,11 +162,11 @@ function arcVoice(type, f, t, dur, vol, dest, a = 0.005, r = 0.08, dets = [0], s
   if (send) { const s = audio.createGain(); s.gain.value = send; g.connect(s).connect(arcDelay); }
 }
 // a noise swell that rises into the next downbeat (a reversed cymbal)
-function arcSwell(t, dur, vol) {
+function arcSwell(t, dur, vol, dest = arcadeBus) {
   const src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
   src.buffer = noiseBuf; f.type = 'highpass'; f.frequency.setValueAtTime(800, t); f.frequency.exponentialRampToValueAtTime(7000, t + dur);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.95); g.gain.linearRampToValueAtTime(0, t + dur);
-  src.connect(f).connect(g).connect(arcadeBus); src.start(t, Math.random() * 2, dur + 0.05);
+  src.connect(f).connect(g).connect(dest); src.start(t, Math.random() * 2, dur + 0.05);
 }
 // a snare: a crack of band-passed noise, a bright snap and a short tonal body
 function arcSnare(t, vol) {
@@ -163,29 +176,81 @@ function arcSnare(t, vol) {
 }
 const arcCut = m => Math.min(9000, 700 * Math.pow(2.2, m - 1));
 function arcadeTick() {
-  if (!audio || audio.state !== 'running' || !round?.trick || round.done || !musicOn || muted || document.hidden) { ARC.next = 0; ARC.step = 0; ARC.dropTo = -1; ARC.mult = hs?.mult || 1; return; }   // (each run starts from the top)
+  if (!audio || audio.state !== 'running' || !round?.trick || round.done || !musicOn || muted || document.hidden) { ARC.next = 0; ARC.step = 0; ARC.dropTo = -1; ARC.mult = hs?.mult || 1; arcLiftOff(); return; }   // (each run starts from the top)
   if (!arcadeBus) arcadeNodes();
-  const now = audio.currentTime, mult = hs?.mult || 1, m = Math.min(mult, 5), s16 = 15 / arcBpm(m);
+  const now = audio.currentTime, mult = ARC.follow ?? (hs?.mult || 1), m = 1 + 4 * multHeat(mult), s16 = 15 / arcBpm(m);
   arcEcho.delayTime.setTargetAtTime(3 * s16, now, 0.3);   // the echo stays a dotted 8th as the tempo moves
   if (ARC.next < now) ARC.next = now + 0.05;
   const cut = arcCut(m), fq = arcSynth.frequency;
-  if (mult > ARC.mult + 0.01) {   // up: push the filter open and let it settle back, with a breath of air
+  if (ARC.lift && mult > ARC.mult + 0.01) {   // (a lift is booked or under way: it does the push when it lands)
+  } else if (mult > ARC.mult + 0.01) {   // up: push the filter open and let it settle back, with a breath of air
     fq.cancelScheduledValues(now); fq.setValueAtTime(fq.value, now);
     fq.linearRampToValueAtTime(Math.min(14000, cut * 3), now + 0.08); fq.setTargetAtTime(cut, now + 0.1, 0.5);
     arcSwell(now, 0.35, 0.05); ARC.cut = cut;
   } else if (mult < ARC.mult - 0.01) {   // down: the drums drop out until the next bar but one, the filter dips
+    arcLiftOff();
     fq.cancelScheduledValues(now); fq.setValueAtTime(fq.value, now);
     fq.exponentialRampToValueAtTime(350, now + 0.15); fq.setTargetAtTime(cut, now + 1.2, 0.8);
     ARC.dropTo = (Math.floor(ARC.step / 16) + 2) * 16 % ARC_LEN; ARC.cut = cut;
   } else if (Math.abs(cut - ARC.cut) > 1) { fq.setTargetAtTime(cut, now, 0.6); ARC.cut = cut; }
   ARC.mult = mult;
   while (ARC.next < now + ARC_AHEAD) {
-    arcadeStep(ARC.step, ARC.next, m, s16);
-    ARC.next += s16; ARC.step = (ARC.step + 1) % ARC_LEN;
+    const L = ARC.lift;
+    if (L && ARC.abs === L.from) {   // the lift's silence starts: duck everything, a riser over it, the filter closing
+      const g = arcadeBus.gain, t0 = ARC.next, land = t0 + (L.at - L.from) * s16, fq = arcSynth.frequency;
+      g.cancelScheduledValues(t0); g.setValueAtTime(ARC_BUS, t0); g.linearRampToValueAtTime(0.04, t0 + 0.03);
+      g.setValueAtTime(0.04, land - 0.01); g.linearRampToValueAtTime(ARC_BUS, land);
+      arcSwell(t0, land - t0, 0.09, master);   // (straight to the master: the bus is ducked)
+      fq.cancelScheduledValues(t0); fq.setValueAtTime(fq.value, t0); fq.exponentialRampToValueAtTime(400, land - 0.01);
+    }
+    if (L && ARC.abs >= L.from && ARC.abs < L.at) { /* silent */ }
+    else {
+      let mm = m, ml = mult;
+      if (L && ARC.abs === L.at) {   // it lands: on the new multiplier from this beat, with a crash and the filter thrown open
+        ARC.lift = null; ARC.follow = L.to; ARC.mult = L.to; ml = L.to; mm = 1 + 4 * multHeat(L.to);
+        const fq = arcSynth.frequency, cut = arcCut(mm); ARC.cut = cut;
+        fq.cancelScheduledValues(ARC.next); fq.setValueAtTime(14000, ARC.next); fq.setTargetAtTime(cut, ARC.next + 0.05, 0.9);
+        arcLand(ARC.next);
+      }
+      arcadeStep(ARC.step, ARC.next, mm, s16, ml);
+    }
+    ARC.next += s16; ARC.abs++; ARC.step = (ARC.step + 1) % ARC_LEN;
     if (ARC.step === ARC.dropTo) ARC.dropTo = -1;
   }
 }
-function arcadeStep(st, t, m, s16) {
+// the lift lands: a crash and a deep boom on the beat the music comes back on
+function arcLand(t) {
+  const d = t - audio.currentTime;
+  noise(1.6, 0.06, 6000, 'highpass', d, 0.5, arcadeBus); noise(0.5, 0.05, 3000, 'bandpass', d, 0.6, arcadeBus);
+  tone(70, 0.7, 0.3, 'sine', 0.5, d, 0.2, arcadeBus);
+}
+// call off a lift booked or under way (a drop, a pause, the end of a run, a tally cut short): the music straight back
+function arcLiftOff() {
+  if (!ARC.lift) return;
+  ARC.lift = null;
+  if (!arcadeBus) return;
+  const g = arcadeBus.gain, now = audio.currentTime;
+  g.cancelScheduledValues(now); g.setValueAtTime(ARC_BUS, now);
+  arcSynth.frequency.cancelScheduledValues(now); arcSynth.frequency.setTargetAtTime(ARC.cut || 700, now, 0.3);
+}
+// The multiplier the music plays to while a tally shows the shot (null: hs.mult). The tally holds it on the old value
+// and moves it on as it applies the new one; when it ends (or is cut short) the music follows hs.mult again.
+function musicFollow(m) { if (m == null && ARC.lift) arcLiftOff(); ARC.follow = m; }
+// Book a lift for a climb past a milestone (from -> to), landing about `inSec` from now: on the beat nearest that,
+// with the beat before it silent. Returns how many seconds later (+) or earlier (-) than asked it will land, for the
+// tally to land with it; null when there's no lift (no milestone, or no music playing).
+function musicLift(from, to, inSec) {
+  if (multLevel(to).lv <= multLevel(from).lv || !arcadeBus || !audio || audio.state !== 'running' || !ARC.next || !round?.trick || !musicOn || muted) return null;
+  const s16 = 15 / arcBpm(1 + 4 * multHeat(ARC.follow ?? from)), want = audio.currentTime + inSec;
+  let k = Math.round((want - ARC.next) / s16);   // steps from the next one to schedule
+  const onBeat = k - (ARC.step + k) % 4, up = onBeat + 4;
+  k = Math.abs(onBeat - k) <= Math.abs(up - k) ? onBeat : up;
+  while (k < 6) k += 4;   // (room for the beat of silence before it)
+  if (ARC.next + k * s16 < want - 0.08) k += 4;   // (never much before the tally would land: it can wait, not hurry)
+  ARC.lift = { from: ARC.abs + k - 4, at: ARC.abs + k, to };
+  return ARC.next + k * s16 - want;
+}
+function arcadeStep(st, t, m, s16, mult = 1) {
   const secIdx = Math.floor(st / 64), sec = ARC_SONG[secIdx], bar = Math.floor(st / 16) % 4, i = st % 16, B = arcadeBus;
   const ch = ARC_PROG[sec][bar], drums = ARC.dropTo < 0, root = mtof(36 + ch[0] % 12);   // the chord's root in the bass octave (C2-B2)
   // kick on every beat, and the pad and bass duck under it
@@ -204,10 +269,16 @@ function arcadeStep(st, t, m, s16) {
   if (m >= 1.5) {
     const idx = ARC_ARPS[secIdx % ARC_ARPS.length][i], n = ch[idx % 4] + 12 * (1 + (idx >> 2));
     arcVoice('square', mtof(n), t, s16 * 0.7, i % 4 === 2 ? 0.022 : 0.015, arcSynth, 0.003, 0.06, [0], 0.45);
+    // from x3 (the first lift): a sparkle an octave over it
+    if (mult >= 3) arcVoice('triangle', mtof(n + 12), t, s16 * 0.45, 0.012, arcSynth, 0.002, 0.04, [0], 0.3);
   }
   // lead from x3: long notes that swell in, with a lot of echo
   const ln = m >= 3 && ARC_LEAD[sec][bar].find(([s]) => s === i);
   if (ln) arcVoice('sawtooth', mtof(ln[1]), t, ln[2] * s16, 0.02, arcSynth, 0.04, 0.2, [-7, 7], 0.6);
+  // from x6 (the second lift): the lead doubled an octave up
+  if (ln && mult >= 6) arcVoice('square', mtof(ln[1] + 12), t, ln[2] * s16, 0.009, arcSynth, 0.04, 0.2, [-5, 5], 0.5);
+  // from x10 (the third): off-beat chord stabs, wide, ducking under the kick with the pad
+  if (mult >= 10 && i % 4 === 2) ch.forEach(n => arcVoice('sawtooth', mtof(n + 12), t, s16 * 1.3, 0.006, arcPump, 0.004, 0.08, [-14, 0, 14]));
   if (!drums) return;
   // hats: off-beat 8ths, 16ths from x2; an open hat on the off-beats from x4
   const hat16 = m >= 2;
@@ -315,7 +386,8 @@ const sfx = {
     ns.forEach((f, k) => { tone(f, 0.22, 0.05, 'triangle', 1, k * (s <= 10 ? 0.09 : 0.12), 0.35); tone(f * 2, 0.15, 0.015, 'sine', 1, k * (s <= 10 ? 0.09 : 0.12) + 0.01, 0.4); });
   },
   ding(m = 2) {
-    const base = m >= 3 ? 1046.5 : m >= 2.5 ? 880 : m >= 2 ? 783.99 : 659.25;   // (x3 and over: C6)
+    // the root climbs with the multiplier, on up to x12 since 28 Nov (it stopped at C6 from x3): D6 x5, E6 x7, G6 x9, A6 x12
+    const base = m >= 12 ? 1760 : m >= 9 ? 1567.98 : m >= 7 ? 1318.51 : m >= 5 ? 1174.66 : m >= 3 ? 1046.5 : m >= 2.5 ? 880 : m >= 2 ? 783.99 : 659.25;
     [1, 1.25, 1.5, 2].forEach((r, i) => { tone(base * r, 0.55 + 0.12 * i, 0.045, 'triangle', 1, i * 0.05, 0.6); tone(base * r * 2, 0.4, 0.014, 'sine', 1, i * 0.05 + 0.012, 0.7); });
     noise(0.45, 0.03, 7000, 'highpass', 0.08, 0.5);
   },

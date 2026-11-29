@@ -113,6 +113,7 @@ function trickDrop(b, pocket, tx, ty) {
   t.balls++;
   if (t.balls >= 2) got.push('Extra');
   if ((b.cush || 0) > 0) got.push('Bank');
+  if ((b.cush || 0) >= 2 && morePoints()) t.bank2++;   // (a double bank: MORE_PTS.bank2 in place of the bank's 200)
   if (s.kick && !t.has.Kick) got.push('Kick');
   if (s.firstHit && s.firstHit !== b && !t.has.Combo) got.push('Combo');
   if (!t.has.Tunnel && (t.tun.has(b) || t.tun.has(table.cue))) got.push('Tunnel');
@@ -196,7 +197,7 @@ function newRound(seed, ranked) {
   document.body.classList.toggle('trial', round.trick);   // the trial's arcade lettering (index.html)
   hs = { points: 0, streak: 0, mult: 1 }; shownPts = 0; trialLeft = TRIAL_S; lastShot = false; meterShown = 1; multWhy = null;
   $('course').textContent = `${courseName(seed)} · ${isDailySeed(seed) && ranked ? dayLabel(seed) : 'practice'}`;
-  tshot = null; thole = { pts: 0, tricks: [] }; endTally(); round.shotLog = []; $('card9').innerHTML = '';
+  tshot = null; thole = { pts: 0, tricks: [] }; endTally(); musicFollow(null); round.shotLog = []; $('card9').innerHTML = '';
   const saved = ranked ? ls(parKey(seed)) : null;
   if (!saved && resumeRun()) return;
   startHole(0);
@@ -219,7 +220,7 @@ function startHole(i) {
   // its own tables with the cat solid, so where it sits, and every course, is unchanged.
   if (table.cat) table.bumps = hole.bumpers;
   trayFly = []; trayDone = [];
-  strokes = 0; holeBonus = 0; goldUsed = false; tshot = null; thole = { pts: 0, tricks: [] };
+  strokes = 0; holeBonus = 0; goldUsed = false; tshot = null; thole = { pts: 0, tricks: [], missed: false };
   targets = round.trick ? makeTargets(round.seed, i, hole, table.pk, table.cat) : []; tgtClock = 0;
   // a cat hole: the cat hops up from its cushion onto the felt as the hole starts
   catAnim = table.cat ? { from: { x: DECOR.cat.x, y: DECOR.cat.y, rot: -0.3, sc: 1 }, to: { x: table.cat.x, y: table.cat.y, rot: table.cat.rot, sc: CAT_SC }, t: -0.9 } : null;
@@ -241,6 +242,7 @@ function startHole(i) {
 // (16 Nov: it used to carry over from the last shot, so a draw left set by accident spoiled the next one).
 function lineUp() {
   aim.spotY = 0; aim.spin = 0; aim.spotX = 0; aim.side = 0;
+  aimFrom = trialLeft;   // (the quick-shot bonus times the aim from here, on the trial clock)
   phase = 'aim'; gimmes = findGimmes(); focusBall(bestBall(), true);
   // (not under trick scoring: the "This line misses" lesson was annoying, 23 Nov playtest)
   if (firstShotEver() && strokes === 0 && !round.trick) startOffTarget();
@@ -535,6 +537,7 @@ function drawSkew(dt) {
   }
 }
 function release() {
+  const quick = morePoints() && round.started && aimFrom - trialLeft <= QUICK_S;   // (not the run's first shot: its clock hadn't started)
   if (round?.trick) { round.started = true; trackPractice('pstart'); }   // the timed run's clock starts with its first shot (23 Nov playtest)
   const c = table.cue, d = contactDiff(), first = !ls('dailybreak:firstShot');
   const real = contact(d), ct = first ? { tip: { x: aim.spotX, y: aim.spotY }, quality: 'clean', off: 0, spin: aim.spin, side: aim.side, power } : real;
@@ -580,7 +583,7 @@ function release() {
     $('strip').insertAdjacentHTML('beforeend', '<div id="aimHand"><i class="touch"></i></div>');
   }
   shotLog = [];
-  tshot = round.trick ? { parts: [], has: {}, balls: 0, tun: new Set(), cueHits: new Set(), tgt: [], gold: false, long: false, catapult: false, rocket: ct.power >= 0.999, from: new Map(table.balls.filter(b => !b.potted).map(b => [b, { x: b.x, y: b.y }])) } : null;
+  tshot = round.trick ? { parts: [], has: {}, balls: 0, tun: new Set(), cueHits: new Set(), tgt: [], gold: false, long: false, catapult: false, rocket: ct.power >= 0.999, quick, bank2: 0, from: new Map(table.balls.filter(b => !b.potted).map(b => [b, { x: b.x, y: b.y }])) } : null;
   strokes++;
   strokeStart = { x: c.x, y: c.y };
   marks.push({ x: c.x, y: c.y, n: strokes });
@@ -677,6 +680,7 @@ function scorePots() {
 function breakStreak(foul) {
   hs.streak = 0;
   if (!round.trick) return;
+  if (thole) thole.missed = true;   // (no run-out bonus for this table now: MORE_PTS)
   const was = hs.mult;
   hs.mult = foul ? 1 : roundMult(1 + (hs.mult - 1) / 2);
   (round.multLog ||= []).push(hs.mult);   // (the share's multiplier strip: every shot's multiplier after it)
@@ -693,7 +697,14 @@ function scoreTrick() {
   // benefit straight away from what it builds; it used to raise it only for the next shot)
   const pots = shotLog.length, gold = t.gold ? 2 : 1, multFrom = roundMult(hs.mult);
   hs.mult = roundMult(hs.mult + MULT.pot + MULT.trick * t.parts.length + (t.gold ? MULT.gold : 0));
-  const mult = hs.mult, gain = Math.round((TRICK_PTS.pot * pots + t.parts.reduce((a, k) => a + partPts(k), 0) + (t.long ? TRICK_PTS.long : 0) + (t.rocket ? TRICK_PTS.rocket : 0) + (t.catapult ? TRICK_PTS.catapult : 0)) * gold * mult);
+  // the flat points for the multiplier to apply to (MORE_PTS from RULES.MORE_POINTS_FROM: clearing the table, a run-out,
+  // a quick shot, escalating multi-ball pots and double banks)
+  const more = morePoints(), cleared = more && !table.remaining(), b2 = more ? t.bank2 || 0 : 0, ex0 = t.parts.filter(p => p === 'Extra').length;
+  const bonus = { clear: cleared ? MORE_PTS.clear * hole.balls.length : 0, runOut: cleared && !thole.missed ? MORE_PTS.runOut : 0, quick: more && t.quick ? MORE_PTS.quick : 0,
+    extra: extraPts(ex0) - TRICK_PTS.part * ex0, bank2: b2 * (MORE_PTS.bank2 - TRICK_PTS.part) };
+  const flat = TRICK_PTS.pot * pots + t.parts.reduce((a, k) => a + partPts(k), 0) + (t.long ? TRICK_PTS.long : 0) + (t.rocket ? TRICK_PTS.rocket : 0) + (t.catapult ? TRICK_PTS.catapult : 0)
+    + bonus.clear + bonus.runOut + bonus.quick + bonus.extra + bonus.bank2;
+  const mult = hs.mult, gain = Math.round(flat * gold * mult);
   hs.points += gain; thole.pts += gain; thole.tricks.push(...t.parts);
   // why it rose: each cause flies into the meter during the tally, before the new multiplier is applied
   const kinds = [...new Set(t.parts)], word = k => k === 'Extra' ? (t.balls >= 3 ? 'triple' : 'double') : k.toLowerCase();
@@ -706,8 +717,12 @@ function scoreTrick() {
   if (t.rocket) items.push(['Rocket', TRICK_PTS.rocket, 'a full-power shot that potted']);
   if (t.catapult) items.push(['Catapult', TRICK_PTS.catapult, 'the cue ball or the ball you potted rolled under the cat as it jumped']);
   if (t.long) items.push(['Long', TRICK_PTS.long, 'a long pot: the ball started over 60% of the table from its pocket']);
-  if (ex) items.push([ex === 1 ? 'Double' : ex === 2 ? 'Triple' : `${ex + 1} in one`, TRICK_PTS.part * ex, `${ex + 1} balls in one shot`]);
-  for (const k of ['Bank', 'Kick', 'Combo', 'Tunnel', 'Cannon', 'Target']) if (n(k)) items.push([`${k}${n(k) > 1 ? ` ×${n(k)}` : ''}`, partPts(k) * n(k), TRICK_WHY[k]]);
+  if (t.quick && more) items.push(['Quick', MORE_PTS.quick, `potted within ${QUICK_S} seconds of aiming`]);
+  if (ex) items.push([ex === 1 ? 'Double' : ex === 2 ? 'Triple' : `${ex + 1} in one`, extraPts(ex), `${ex + 1} balls in one shot`]);
+  if (b2) items.push([`Double bank${b2 > 1 ? ` ×${b2}` : ''}`, MORE_PTS.bank2 * b2, 'a ball potted off two or more cushions']);
+  for (const k of ['Bank', 'Kick', 'Combo', 'Tunnel', 'Cannon', 'Target']) { const c = n(k) - (k === 'Bank' ? b2 : 0); if (c > 0) items.push([`${k}${c > 1 ? ` ×${c}` : ''}`, partPts(k) * c, TRICK_WHY[k]]); }
+  if (bonus.clear) items.push(['Clear', bonus.clear, `cleared the table: ${MORE_PTS.clear} a ball`]);
+  if (bonus.runOut) items.push(['Run-out', bonus.runOut, 'cleared the table without a miss']);
   const muls = [...(t.gold ? [['Golden', 2, 'into the golden pocket']] : []), ['Mult', mult, `your multiplier: ${fmtMult(multFrom)} before this shot, raised by it to ${fmtMult(mult)}`]];
   showTally([pots === 1 ? 'Pot' : `${pots} pots`, TRICK_PTS.pot * pots, pots === 1 ? '1 ball potted' : `${pots} balls potted`], items, muls, gain, multFrom);
 }
@@ -760,6 +775,7 @@ function finishTally() { if (tally) endTally(); }
 function endTally() {
   if (!tally) return;
   tally.timers.forEach(clearTimeout); tally.el.remove(); tally = null;
+  musicFollow(null);   // the music follows the multiplier itself again (and a lift not yet landed is called off)
   document.querySelectorAll('.mchip').forEach(c => c.remove()); multWhy = null;
   updateUI();   // the meter shows the new multiplier (straight away if the tally was cut short)
   $('iLie')?.classList.remove('flash');
@@ -789,6 +805,7 @@ function showTally([baseLabel, base, baseWhy], items, muls, gain, multFrom = met
   el.innerHTML = `<div class="tn"><span class="tv">${fmtPts(base)}</span></div><div class="tl">${baseLabel}</div>`;
   document.body.appendChild(el);
   ptsHold = true;
+  musicFollow(multFrom);   // the music stays on the old multiplier until this tally applies the new one
   const n = el.querySelector('.tv'), box = el.querySelector('.tn'), tl = el.querySelector('.tl'), timers = [];
   tally = { el, timers, gain };
   const at = (ms, f) => timers.push(setTimeout(f, ms * TALLY_PACE));
@@ -869,15 +886,26 @@ function showTally([baseLabel, base, baseWhy], items, muls, gain, multFrom = met
       box.appendChild(chip);
       buzz(12);
     });
-    at(t + 250, () => spinTo(n, from, to, 480 * TALLY_PACE));
-    at(t + 760, () => {
+    // A level-up (multLevel: x3, x6, x10, then every +4) lifts the music as the new multiplier lands (28 Nov playtest: in
+    // sync with it): the lift is booked now, on the beat nearest the landing, and the landing waits for that beat if
+    // it's a little later
+    let late = 0;
+    const lv = multLevel(m).lv, call = label === 'Mult' && lv > multLevel(multFrom).lv ? lv : 0;
+    if (call) { const d = musicLift(multFrom, m, (t + 760) * TALLY_PACE / 1000); if (d > 0) late = d * 1000 / TALLY_PACE; }
+    at(t + 250 + late, () => spinTo(n, from, to, 480 * TALLY_PACE));
+    at(t + 760 + late, () => {
       chip.classList.add('melt'); setTimeout(() => chip.remove(), 280);
-      pop('win'); if (label === 'Mult') { box.classList.add('hot'); bigMoment(m, gain, box); }
+      pop('win');
+      if (label === 'Mult') {
+        box.classList.add('hot'); musicFollow(m);
+        if (call) multCallout(call);   // MULT SPREE! (a NICE / HUGE / INSANE for the points follows it)
+        bigMoment(m, gain, box, call ? 700 : 0);
+      }
       sfx.ding(m);
       buzz([12, 20, 12]);
     });
     now = to;
-    t += 950;
+    t += 950 + late;
   });
   // then the shot's score flies into the header's Points
   at(t + 300, () => {
@@ -903,10 +931,37 @@ function showTally([baseLabel, base, baseWhy], items, muls, gain, multFrom = met
 // shakes; and a big shot gets a word slammed in under the tally: NICE from
 // 1,000 points, HUGE from 2,500, INSANE from 6,000. Short and out of the way: gone in about a second.
 const BIG_WORDS = [[6000, 'INSANE', 3], [2500, 'HUGE', 2], [1000, 'NICE', 1]];
-function bigMoment(m, gain, box) {
+// With RULES.MORE_POINTS_FROM's bonuses a shot scores about 2.5-3x as much (measured 29 Nov on 165 automated shots, the
+// same shots scored both ways), so the words move up to stay as rare: NICE was 15% of scoring shots, HUGE 3%
+const BIG_WORDS_MORE = [[15000, 'INSANE', 3], [6000, 'HUGE', 2], [3000, 'NICE', 1]];
+// Multiplier level-ups (28 Nov playtest, like ROCKET! and CATAPULT!; every level since 29 Nov): a callout as the new
+// multiplier lands, with the music's lift. Its own look, so it doesn't read as a points word (29 Nov playtest): it
+// shoots out of the Mult meter down to under the tally as a "hot rush", an italic word filled white to gold to the
+// level's colour, with speed lines (index.html .multword).
+const MULT_WORDS = ['', '', 'MULT SPREE!', 'MULT FRENZY!', 'MULT MANIA!', 'MULT MAYHEM!', 'OVERDRIVE!'];
+const multWord = lv => MULT_WORDS[lv] || 'UNSTOPPABLE!';
+function multCallout(lv) {
+  const el = document.createElement('div'), cr = canvas.getBoundingClientRect(), box = document.querySelector('#tally .tn'), r = box?.getBoundingClientRect();
+  const from = ($('smX') || $('iLie'))?.getBoundingClientRect();
+  el.className = 'multword'; el.style.setProperty('--c', levelRgb(lv));
+  el.innerHTML = `<i></i><b>${multWord(lv)}</b>`;   // (speed lines, the word; no level or multiplier on it: 29 Nov playtest)
+  const x = r ? r.left + r.width / 2 : cr.left + cr.width / 2, y = r ? r.bottom + 50 : cr.top + cr.height * 0.4;
+  el.style.left = `${x}px`; el.style.top = `${y}px`;
+  document.body.appendChild(el);
+  // (always on screen, as slamWord)
+  const vw = document.documentElement.clientWidth || innerWidth, room = vw - 24, word = el.querySelector('b'), w = word.offsetWidth * 1.2;
+  if (w > room) word.style.fontSize = `${parseFloat(getComputedStyle(word).fontSize) * room / w}px`;
+  const half = word.offsetWidth * 1.2 / 2, cx = clamp(x, 12 + half, Math.max(12 + half, vw - 12 - half));
+  el.style.left = `${cx}px`;
+  if (from) { el.style.setProperty('--dx', `${from.left + from.width / 2 - cx}px`); el.style.setProperty('--dy', `${from.top + from.height / 2 - y}px`); }
+  buzz([20, 30, 20, 30, 40]);
+  setTimeout(() => el.remove(), 1500);
+}
+function bigMoment(m, gain, box, wait = 0) {
   if (m >= 3) fx.shake = Math.max(fx.shake, Math.min(9, 2 + m * 1.2));   // (the white flash with it went: 23 Nov playtest)
-  const big = BIG_WORDS.find(([at]) => gain >= at);
-  if (big) slamWord(big[1], big[2], box);
+  const big = (morePoints() ? BIG_WORDS_MORE : BIG_WORDS).find(([at]) => gain >= at);
+  // (after a milestone's callout, so the two words don't land on top of each other)
+  if (big) { if (wait) tally?.timers.push(setTimeout(() => slamWord(big[1], big[2], box.isConnected ? box : null), wait)); else slamWord(big[1], big[2], box); }
 }
 // a word slammed in under the tally (or near the top of the table before it's up), gone in about a second
 function slamWord(word, lvl, box = document.querySelector('#tally .tn')) {
@@ -914,6 +969,12 @@ function slamWord(word, lvl, box = document.querySelector('#tally .tn')) {
   el.className = `bigword l${lvl}`; el.textContent = word;
   el.style.left = `${r ? r.left + r.width / 2 : cr.left + cr.width / 2}px`; el.style.top = `${r ? r.bottom + 46 : cr.top + cr.height * 0.55}px`;   // (no anchor: below the tally, which is in the top quarter)
   document.body.appendChild(el);
+  // always on screen (29 Nov playtest: MULT FRENZY! ran off a phone's edges): shrink a word wider than the screen, with
+  // room for its slight swell (scale 1.08) and tilt, and keep it centred within the screen
+  const vw = document.documentElement.clientWidth || innerWidth, room = vw - 24, w = el.offsetWidth * 1.1;
+  if (w > room) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * room / w}px`;
+  const half = el.offsetWidth * 1.1 / 2;
+  el.style.left = `${clamp(parseFloat(el.style.left), 12 + half, Math.max(12 + half, vw - 12 - half))}px`;
   setTimeout(() => { sfx.slam(lvl); buzz(lvl >= 2 ? [25, 30, 40] : 20); }, 40);
   setTimeout(() => el.remove(), 1100);
 }
@@ -1144,7 +1205,7 @@ function resumeRun() {
     r.balls.forEach(([x, y, p], k) => Object.assign(table.balls[k], { x, y, potted: !!p }));
     if (r.cue) { table.cue.x = r.cue[0]; table.cue.y = r.cue[1]; }
     strokes = r.strokes || 0; holeBonus = r.bonus || 0; goldUsed = !!r.gold;
-    if (round.trick && r.hole) thole = { pts: r.hole.pts || 0, tricks: r.hole.tricks || [] };
+    if (round.trick && r.hole) thole = { pts: r.hole.pts || 0, tricks: r.hole.tricks || [], missed: !!r.hole.missed };
     if (round.trick && Array.isArray(r.tg)) r.tg.forEach((v, k) => { if (targets[k]) targets[k].hit = !!v; });
     lineUp();
     saveRun();   // startHole saved a fresh layout; put the real one back so a second reload can't reset the balls

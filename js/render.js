@@ -411,6 +411,32 @@ function drawTunnel(tn, t, dt) {
     ctx.restore();
   });
 }
+// Heat trails (28 Nov playtest: a high multiplier should feel good to be on). In the timed run, from x3, every rolling
+// ball leaves a short soft trail on the felt, in the multiplier level's colour (multLevel: amber from x3, pink from x6,
+// gold from x10), stronger the higher the level. A third of a second long, so it never clutters.
+const TRAIL_LIFE = 0.32;
+function drawHeatTrails(dt) {
+  const on = round?.trick && meterShown >= 3, L = on ? multLevel(meterShown) : null;
+  for (const b of [table.cue, ...table.balls]) {
+    const tr = b.heat || (b.heat = []);
+    for (const p of tr) p[2] += dt;
+    while (tr.length && tr[0][2] > TRAIL_LIFE) tr.shift();
+    if (!on || b.potted || b.uN) { tr.length = 0; continue; }
+    if (b.vx || b.vy) { const l = tr[tr.length - 1]; if (!l || Math.hypot(b.x - l[0], b.y - l[1]) > 3) tr.push([b.x, b.y, 0]); }
+    if (tr.length < 2) continue;
+    const rgb = levelRgb(L.lv), a0 = [0.22, 0.3, 0.36, 0.42][Math.min(L.lv, 4) - 1];
+    ctx.save(); ctx.lineCap = 'round';
+    for (let i = 1; i < tr.length; i++) {
+      const k = 1 - tr[i][2] / TRAIL_LIFE;   // 1 new .. 0 gone
+      ctx.strokeStyle = `rgba(${rgb},${a0 * k})`; ctx.lineWidth = R * (0.35 + 0.9 * k);
+      ctx.beginPath(); ctx.moveTo(tr[i - 1][0], tr[i - 1][1]); ctx.lineTo(tr[i][0], tr[i][1]); ctx.stroke();
+    }
+    // the trail's end ends at the ball: one last piece from the newest point to where it is now
+    const l = tr[tr.length - 1];
+    ctx.strokeStyle = `rgba(${rgb},${a0})`; ctx.lineWidth = R * 1.25; ctx.beginPath(); ctx.moveTo(l[0], l[1]); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.restore();
+  }
+}
 // a ball that has just come out of a tunnel hops: up and a touch bigger, then down with a small bounce
 function drawLiveBall(b) {
   const k = tunPop.get(b);
@@ -845,12 +871,18 @@ function stepGuide(sp, sd) {
     if (!res.todo.length && !res.mid && res.ends != null && !res.pots.has(res.ends)) { res.mid = true; res.todo = [...GUIDE_PACES_MID]; }
   }
 }
+// In the timed run the lines warm from cream towards gold as the multiplier climbs (28 Nov playtest), on multHeat's curve
+const guideRgb = () => {
+  const k = round?.trick ? multHeat(meterShown) : 0, mix = (a, b) => Math.round(a + (b - a) * k);
+  return `${mix(251, 255)},${mix(248, 196)},${mix(240, 70)}`;
+};
 function drawGuide(c, dx, dy, hit, t) {
   // kept subtle (GUIDE_A scales every line): a hint on the cloth, not the brightest thing on the table
-  const dash = (ax, ay, bx, by, a) => { ctx.save(); ctx.setLineDash([5, 8]); ctx.strokeStyle = `rgba(251,248,240,${a * GUIDE_A})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.restore(); };
-  const ghost = (x, y, a) => { ctx.strokeStyle = `rgba(251,248,240,${a * GUIDE_A})`; ctx.lineWidth = 1.25; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.stroke(); };
+  const gc = guideRgb();
+  const dash = (ax, ay, bx, by, a) => { ctx.save(); ctx.setLineDash([5, 8]); ctx.strokeStyle = `rgba(${gc},${a * GUIDE_A})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.restore(); };
+  const ghost = (x, y, a) => { ctx.strokeStyle = `rgba(${gc},${a * GUIDE_A})`; ctx.lineWidth = 1.25; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.stroke(); };
   const solid = (ax, ay, bx, by, a0, a1, w = 2) => {
-    const g = ctx.createLinearGradient(ax, ay, bx, by); g.addColorStop(0, `rgba(251,248,240,${a0 * GUIDE_A})`); g.addColorStop(1, `rgba(251,248,240,${a1 * GUIDE_A})`);
+    const g = ctx.createLinearGradient(ax, ay, bx, by); g.addColorStop(0, `rgba(${gc},${a0 * GUIDE_A})`); g.addColorStop(1, `rgba(${gc},${a1 * GUIDE_A})`);
     ctx.strokeStyle = g; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
   };
   // "it's in": a bold white ring round the pocket's edge, turning slowly (the same for every pocket, golden or not)
@@ -1253,6 +1285,55 @@ function sceneryReady() {
   if (scenery.hole !== hole) { paintLayer(scenery.table, drawTableBase); scenery.hole = hole; }
 }
 
+// The room's ambience (29 Nov playtest: it should get more exciting with each multiplier level). Drawn between the room
+// and the table, in the timed run, from level 2 (x3), in the level's colour (multLevel, levelRgb): the room around
+// the table lights up, the table's rim gets a halo, and from level 4 (x10) slow beams of light sweep the room. It
+// all throbs softly on the music's kick (or breathes slowly with the music off), dims in a lift's silence, and grows
+// and fades smoothly (AMB.k) rather than switching. Nothing flashes.
+const AMB = { k: 0, lv: 1 };
+function beatPulse(t) {
+  if (audio && audio.state === 'running' && musicOn && !muted && ARC.next && round?.trick) {
+    if (ARC.lift && ARC.abs >= ARC.lift.from) return 0;   // (the lift's beat of silence)
+    const s16 = 15 / arcBpm(1 + 4 * multHeat(ARC.follow ?? hs?.mult ?? 1)), at = ARC.abs - (ARC.next - audio.currentTime) / s16;
+    const ph = ((at / 4) % 1 + 1) % 1;
+    return (1 - ph) ** 3;   // up on each beat, dying away before the next
+  }
+  return 0.35 + 0.35 * Math.sin(t * 2.2);
+}
+function drawAmbience(t, dt, x0, y0, x1, y1) {
+  // (on the multiplier the music plays to: a level-up lights the room as the tally lands it, with the music's drop)
+  const L = round?.trick ? multLevel(ARC.follow ?? meterShown) : null, want = L && L.lv >= 2 ? Math.min(1.15, (L.lv - 1) / 3) : 0;
+  AMB.k += (want - AMB.k) * Math.min(1, dt * 1.5);
+  if (L && L.lv >= 2) AMB.lv = L.lv;
+  const k = AMB.k;
+  if (k < 0.01) return;
+  const rgb = levelRgb(AMB.lv), p = beatPulse(t), sh = hole.shape;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  // the room lights up round the table
+  const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 1.1);
+  g.addColorStop(0, `rgba(${rgb},${(0.1 + 0.12 * k) * (0.8 + 0.25 * p)})`); g.addColorStop(1, `rgba(${rgb},0)`);
+  ctx.fillStyle = g; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  // slow beams sweeping the room from level 4
+  if (AMB.lv >= 4) {
+    const a = Math.min(1, k) * 0.07 * (0.8 + 0.3 * p);
+    for (const [ox, oy, ph] of [[-RAIL - 260, -RAIL - 200, 0], [W + RAIL + 260, -RAIL - 200, 2.1], [W / 2, H + RAIL + 320, 4.2]]) {
+      const ang = Math.atan2(H / 2 - oy, W / 2 - ox) + Math.sin(t * 0.35 + ph) * 0.45, len = H * 2, wid = 0.13;
+      const bg = ctx.createLinearGradient(ox, oy, ox + Math.cos(ang) * len, oy + Math.sin(ang) * len);
+      bg.addColorStop(0, `rgba(${rgb},${a})`); bg.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.moveTo(ox, oy);
+      ctx.lineTo(ox + Math.cos(ang - wid) * len, oy + Math.sin(ang - wid) * len); ctx.lineTo(ox + Math.cos(ang + wid) * len, oy + Math.sin(ang + wid) * len);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  // a halo round the table's rim (the table, drawn next, covers all but the glow outside it)
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.shadowColor = `rgba(${rgb},${Math.min(1, 0.55 * k + 0.25 * p * k)})`; ctx.shadowBlur = (16 + 26 * Math.min(1, k)) * view.s * view.dpr * 2.2;
+  ctx.fillStyle = `rgba(${rgb},${0.5 * Math.min(1, k)})`;
+  ctx.beginPath();
+  if (sh) { polyPath(sh.outer); ctx.lineJoin = 'round'; ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = RAIL * 2; ctx.stroke(); ctx.fill(); }
+  else { ctx.roundRect(-RAIL, -RAIL, W + 2 * RAIL, H + 2 * RAIL, 26); ctx.fill(); }
+  ctx.restore();
+}
 function draw(t, dt) {
   const { s, dpr, cw, ch, ox, oy } = view;
   fx.shake = Math.max(0, fx.shake - dt * 25);
@@ -1267,6 +1348,7 @@ function draw(t, dt) {
     world();
     if (night()) drawCatEyes();
     else { drawWindowLight(t); drawRecordTop(dt); drawCat(t); }
+    drawAmbience(t, dt, x0, y0, x1, y1);
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(scenery.table, bx, by);
     world();
     drawTableLive(t, dt);
@@ -1280,6 +1362,7 @@ function draw(t, dt) {
     drawChair();
     drawRecord(dt);
     if (night()) { drawCatBody(DECOR.cat.x, DECOR.cat.y, -0.3, 1, 0, false); drawNightRoom(); drawCatEyes(); } else drawCat(t);
+    drawAmbience(t, dt, x0, y0, x1, y1);
     drawTable(t, dt);
   }
   drawTableCat(t, dt);
@@ -1331,6 +1414,7 @@ function draw(t, dt) {
   if (phase === 'replay') drawReplay(dt);
   else {
     for (const [b, k] of tunPop) { const n = k + dt / 0.38; if (n > 1.4) tunPop.delete(b); else tunPop.set(b, n); }
+    drawHeatTrails(dt);
     for (const b of table.balls) if (!b.potted && !b.uN) drawLiveBall(b);
     if (!table.cue.potted && !table.cue.uN) drawLiveBall(table.cue);
     drawCatHop(t);   // (a hopping cat is over the balls)

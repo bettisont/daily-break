@@ -68,23 +68,29 @@ upcoming day. Gate the change behind a date in `RULES` (`js/core.js`) instead, s
     clearest band, `tallyBand`): "100 POT", each "+200 BANK" flying in, then "x2 GOLDEN" and "x3.7 STREAK" (with
     `#iLie` flashing) spinning the number like reels (`spinTo`) to land with `sfx.ding` (tuned roots) and a golden bloom,
     then the score flies into `#ptsVal` (`ptsHold` holds the count-up until then). Every step's from/to is worked out
-    up front. A tap on the table or a pull finishes it (`finishTally`); the clock waits for it. `logShot` keeps each
+    up front. Pulling the cue for the next shot finishes it (`finishTally`); since 28 Nov a tap or
+    drag on the table doesn't (it plays on while you aim). The clock waits for it. `logShot` keeps each
     shot's breakdown (`TRICK_WHY`, the sum) in `round.shotLog` (newest first, at most 30), shown by tapping the Points
     chip or pressing P (`showShotLog`; a one-off tip, `dailybreak:shotLogTip`). Text on the table only for something
     going wrong (scratch, miscue, pushed off line, rattled out); a foul says "multiplier lost".
   - **Soundtrack** (`arcadeTick` every 30 ms schedules `arcadeStep` 16ths 0.15 s ahead on the audio clock): a dark
     synthwave groove in A minor that follows only the multiplier, never the clock. `ARC_SONG`: eight 4-bar sections
     over three progressions (`ARC_PROG`: Am7-Fmaj7-Dm7-Em7, Fmaj7-G-Em7-Am7, Dm7-Am7-Bbmaj7-E), with an arpeggio
-    shape per section (`ARC_ARPS`) and a sparse lead (`ARC_LEAD`). Tempo `arcBpm`: 112 at x1, +6 per step, 136 from x5.
+    shape per section (`ARC_ARPS`) and a sparse lead (`ARC_LEAD`). The song reads the multiplier on its own 1-5 scale, m = 1 + 4 `multHeat`(mult)
+    (since 28 Nov: it builds to x12, see `MULT_TOP`). The music follows the
+    multiplier as the tally applies it (`musicFollow`). Lifts (28 Nov): past x3, x6 and x10 (`ARC_LIFTS`; x5 / x8 / x12 until 29 Nov) the tally books
+    one (`musicLift`) on the beat nearest its new multiplier's landing, and lands with it: a beat of silence over a
+    riser, then a crash (`arcLand`) and a layer that only plays from there (x3 arp sparkle, x6 lead an octave up, x10
+    off-beat chord stabs), with a callout (`MULT_CALLS`: MULT SPREE! / MULT FRENZY! / MULT MANIA!). Tempo `arcBpm`: 112 at m1, +6 per step, 136 at m5 (x12).
     Drums go to `arcadeBus`; synths through `arcPump` (ducked under each kick) and `arcSynth`, a low-pass that opens
-    with the multiplier (`arcCut`: about 700 Hz at x1, wide open by x4); the arp and lead feed a dotted-8th echo
+    with the multiplier (`arcCut`: about 700 Hz at m1, wide open by m4.2, about x6.5); the arp and lead feed a dotted-8th echo
     (`arcEcho`, kept in time as the tempo moves). Layers: kick, rolling bass, pad and off-beat hats always; arp from
     x1.5; clap and 16th hats from x2; lead from x3; open hat from x4; a swell into every fourth bar; a snare
     (`arcSnare`) under the clap from x2.5, ghost notes from x3, a roll into every 4th bar from x3.5, every 2nd from x4.5. Multiplier up: the
     filter jumps open and settles back. Down: the drums drop out until the next bar but one (`ARC.dropTo`) and the
     filter dips. Each run starts from the top. Only under the trial with the music on; `playChord` skips it.
   - **Tally pace**: `TALLY_PACE` (0.45) scales every step of `showTally` and the moves between them (the `.mchip.fly`
-    transition in index.html is set to match). **Meter heat**: `updateStreakMeter` sets `--heat` (0 at x1, 1 at x5)
+    transition in index.html is set to match). **Meter heat**: `updateStreakMeter` sets `--heat` = `multHeat` (0 at x1, 1 at x12 on a log curve; x5 until 28 Nov)
     on `#iLie`, which drives the cell's tint, the number's size and colour and the bar's height, and counts the number
     to its new value in tenths.
   - **Night** (`night()` in render.js: the trial): `sceneryReady` repaints when it changes; the room cache adds a
@@ -118,7 +124,7 @@ upcoming day. Gate the change behind a date in `RULES` (`js/core.js`) instead, s
     the "Points" label hides under 370 px). Info bar: "Table 5 · 3 balls left", the multiplier meter,
     labelled "Mult" (`updateStreakMeter` shows `meterShown`, held while a tally applies the old value; when the tally
     lands, each cause in `multWhy` flies from the tally into it as a chip and it ticks up per chip (`meterGain`);
-    `showMultWhy` tags "½ miss" / "foul: reset" on a drop; full at x5; `crackStreakMeter` when it drains) and the tilt. (No lamp warmth or meter glow since 23 Nov.)
+    `showMultWhy` tags "½ miss" / "foul: reset" on a drop; full at x12; `crackStreakMeter` when it drains) and the tilt. (No lamp warmth or meter glow since 23 Nov.)
     Between tables a short "Table N" banner.
   - **Results.** `round.cards` holds one `{pts, tricks}` per cleared table; `round.bestMult`, `round.bestShot`. Card
     (`trickFinalHtml`): points, tables cleared and best multiplier, best shot, the rank line, "Practice run" (or "New
@@ -145,6 +151,8 @@ upcoming day. Gate the change behind a date in `RULES` (`js/core.js`) instead, s
     in one step, and used to come off the end of the neighbouring cushion, or off both, up to 60° from the bank the aim
     line draws. Only corners that stick into the felt (`segCaps`: the L's and hourglass's inside corners, the island)
     still have rounded ends. No course changed (the layouts snapshot is identical); the `banks` test checks the oval.
+  - `MORE_POINTS_FROM` 2026-11-29 (shipped that day before anyone had played): more flat points for the timed run's multiplier to apply to (`MORE_PTS`): Clear +200 a
+    ball, Run-out +500, Quick +100 (a pot within 4 s of aiming), escalating multi-ball pots, Double bank +500.
   - Folded in and always on (the old branches are deleted): par scoring and table shapes (12 Nov), spread-out racks
     (13 Nov), the short round with features and golden pockets (14 Nov). So 12-13 Nov no longer regenerate as they
     were played, and an old `?seed=` date opens a par practice round.
