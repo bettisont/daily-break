@@ -113,6 +113,7 @@ function trickDrop(b, pocket, tx, ty) {
   t.balls++;
   if (t.balls >= 2) got.push('Extra');
   if ((b.cush || 0) > 0) got.push('Bank');
+  if ((b.cush || 0) >= 2 && morePoints()) t.bank2++;   // (a double bank: MORE_PTS.bank2 in place of the bank's 200)
   if (s.kick && !t.has.Kick) got.push('Kick');
   if (s.firstHit && s.firstHit !== b && !t.has.Combo) got.push('Combo');
   if (!t.has.Tunnel && (t.tun.has(b) || t.tun.has(table.cue))) got.push('Tunnel');
@@ -219,7 +220,7 @@ function startHole(i) {
   // its own tables with the cat solid, so where it sits, and every course, is unchanged.
   if (table.cat) table.bumps = hole.bumpers;
   trayFly = []; trayDone = [];
-  strokes = 0; holeBonus = 0; goldUsed = false; tshot = null; thole = { pts: 0, tricks: [] };
+  strokes = 0; holeBonus = 0; goldUsed = false; tshot = null; thole = { pts: 0, tricks: [], missed: false };
   targets = round.trick ? makeTargets(round.seed, i, hole, table.pk, table.cat) : []; tgtClock = 0;
   // a cat hole: the cat hops up from its cushion onto the felt as the hole starts
   catAnim = table.cat ? { from: { x: DECOR.cat.x, y: DECOR.cat.y, rot: -0.3, sc: 1 }, to: { x: table.cat.x, y: table.cat.y, rot: table.cat.rot, sc: CAT_SC }, t: -0.9 } : null;
@@ -241,6 +242,7 @@ function startHole(i) {
 // (16 Nov: it used to carry over from the last shot, so a draw left set by accident spoiled the next one).
 function lineUp() {
   aim.spotY = 0; aim.spin = 0; aim.spotX = 0; aim.side = 0;
+  aimFrom = trialLeft;   // (the quick-shot bonus times the aim from here, on the trial clock)
   phase = 'aim'; gimmes = findGimmes(); focusBall(bestBall(), true);
   // (not under trick scoring: the "This line misses" lesson was annoying, 23 Nov playtest)
   if (firstShotEver() && strokes === 0 && !round.trick) startOffTarget();
@@ -535,6 +537,7 @@ function drawSkew(dt) {
   }
 }
 function release() {
+  const quick = morePoints() && round.started && aimFrom - trialLeft <= QUICK_S;   // (not the run's first shot: its clock hadn't started)
   if (round?.trick) { round.started = true; trackPractice('pstart'); }   // the timed run's clock starts with its first shot (23 Nov playtest)
   const c = table.cue, d = contactDiff(), first = !ls('dailybreak:firstShot');
   const real = contact(d), ct = first ? { tip: { x: aim.spotX, y: aim.spotY }, quality: 'clean', off: 0, spin: aim.spin, side: aim.side, power } : real;
@@ -580,7 +583,7 @@ function release() {
     $('strip').insertAdjacentHTML('beforeend', '<div id="aimHand"><i class="touch"></i></div>');
   }
   shotLog = [];
-  tshot = round.trick ? { parts: [], has: {}, balls: 0, tun: new Set(), cueHits: new Set(), tgt: [], gold: false, long: false, catapult: false, rocket: ct.power >= 0.999, from: new Map(table.balls.filter(b => !b.potted).map(b => [b, { x: b.x, y: b.y }])) } : null;
+  tshot = round.trick ? { parts: [], has: {}, balls: 0, tun: new Set(), cueHits: new Set(), tgt: [], gold: false, long: false, catapult: false, rocket: ct.power >= 0.999, quick, bank2: 0, from: new Map(table.balls.filter(b => !b.potted).map(b => [b, { x: b.x, y: b.y }])) } : null;
   strokes++;
   strokeStart = { x: c.x, y: c.y };
   marks.push({ x: c.x, y: c.y, n: strokes });
@@ -677,6 +680,7 @@ function scorePots() {
 function breakStreak(foul) {
   hs.streak = 0;
   if (!round.trick) return;
+  if (thole) thole.missed = true;   // (no run-out bonus for this table now: MORE_PTS)
   const was = hs.mult;
   hs.mult = foul ? 1 : roundMult(1 + (hs.mult - 1) / 2);
   (round.multLog ||= []).push(hs.mult);   // (the share's multiplier strip: every shot's multiplier after it)
@@ -693,7 +697,14 @@ function scoreTrick() {
   // benefit straight away from what it builds; it used to raise it only for the next shot)
   const pots = shotLog.length, gold = t.gold ? 2 : 1, multFrom = roundMult(hs.mult);
   hs.mult = roundMult(hs.mult + MULT.pot + MULT.trick * t.parts.length + (t.gold ? MULT.gold : 0));
-  const mult = hs.mult, gain = Math.round((TRICK_PTS.pot * pots + t.parts.reduce((a, k) => a + partPts(k), 0) + (t.long ? TRICK_PTS.long : 0) + (t.rocket ? TRICK_PTS.rocket : 0) + (t.catapult ? TRICK_PTS.catapult : 0)) * gold * mult);
+  // the flat points for the multiplier to apply to (MORE_PTS from RULES.MORE_POINTS_FROM: clearing the table, a run-out,
+  // a quick shot, escalating multi-ball pots and double banks)
+  const more = morePoints(), cleared = more && !table.remaining(), b2 = more ? t.bank2 || 0 : 0, ex0 = t.parts.filter(p => p === 'Extra').length;
+  const bonus = { clear: cleared ? MORE_PTS.clear * hole.balls.length : 0, runOut: cleared && !thole.missed ? MORE_PTS.runOut : 0, quick: more && t.quick ? MORE_PTS.quick : 0,
+    extra: extraPts(ex0) - TRICK_PTS.part * ex0, bank2: b2 * (MORE_PTS.bank2 - TRICK_PTS.part) };
+  const flat = TRICK_PTS.pot * pots + t.parts.reduce((a, k) => a + partPts(k), 0) + (t.long ? TRICK_PTS.long : 0) + (t.rocket ? TRICK_PTS.rocket : 0) + (t.catapult ? TRICK_PTS.catapult : 0)
+    + bonus.clear + bonus.runOut + bonus.quick + bonus.extra + bonus.bank2;
+  const mult = hs.mult, gain = Math.round(flat * gold * mult);
   hs.points += gain; thole.pts += gain; thole.tricks.push(...t.parts);
   // why it rose: each cause flies into the meter during the tally, before the new multiplier is applied
   const kinds = [...new Set(t.parts)], word = k => k === 'Extra' ? (t.balls >= 3 ? 'triple' : 'double') : k.toLowerCase();
@@ -706,8 +717,12 @@ function scoreTrick() {
   if (t.rocket) items.push(['Rocket', TRICK_PTS.rocket, 'a full-power shot that potted']);
   if (t.catapult) items.push(['Catapult', TRICK_PTS.catapult, 'the cue ball or the ball you potted rolled under the cat as it jumped']);
   if (t.long) items.push(['Long', TRICK_PTS.long, 'a long pot: the ball started over 60% of the table from its pocket']);
-  if (ex) items.push([ex === 1 ? 'Double' : ex === 2 ? 'Triple' : `${ex + 1} in one`, TRICK_PTS.part * ex, `${ex + 1} balls in one shot`]);
-  for (const k of ['Bank', 'Kick', 'Combo', 'Tunnel', 'Cannon', 'Target']) if (n(k)) items.push([`${k}${n(k) > 1 ? ` ×${n(k)}` : ''}`, partPts(k) * n(k), TRICK_WHY[k]]);
+  if (t.quick && more) items.push(['Quick', MORE_PTS.quick, `potted within ${QUICK_S} seconds of aiming`]);
+  if (ex) items.push([ex === 1 ? 'Double' : ex === 2 ? 'Triple' : `${ex + 1} in one`, extraPts(ex), `${ex + 1} balls in one shot`]);
+  if (b2) items.push([`Double bank${b2 > 1 ? ` ×${b2}` : ''}`, MORE_PTS.bank2 * b2, 'a ball potted off two or more cushions']);
+  for (const k of ['Bank', 'Kick', 'Combo', 'Tunnel', 'Cannon', 'Target']) { const c = n(k) - (k === 'Bank' ? b2 : 0); if (c > 0) items.push([`${k}${c > 1 ? ` ×${c}` : ''}`, partPts(k) * c, TRICK_WHY[k]]); }
+  if (bonus.clear) items.push(['Clear', bonus.clear, `cleared the table: ${MORE_PTS.clear} a ball`]);
+  if (bonus.runOut) items.push(['Run-out', bonus.runOut, 'cleared the table without a miss']);
   const muls = [...(t.gold ? [['Golden', 2, 'into the golden pocket']] : []), ['Mult', mult, `your multiplier: ${fmtMult(multFrom)} before this shot, raised by it to ${fmtMult(mult)}`]];
   showTally([pots === 1 ? 'Pot' : `${pots} pots`, TRICK_PTS.pot * pots, pots === 1 ? '1 ball potted' : `${pots} balls potted`], items, muls, gain, multFrom);
 }
@@ -1187,7 +1202,7 @@ function resumeRun() {
     r.balls.forEach(([x, y, p], k) => Object.assign(table.balls[k], { x, y, potted: !!p }));
     if (r.cue) { table.cue.x = r.cue[0]; table.cue.y = r.cue[1]; }
     strokes = r.strokes || 0; holeBonus = r.bonus || 0; goldUsed = !!r.gold;
-    if (round.trick && r.hole) thole = { pts: r.hole.pts || 0, tricks: r.hole.tricks || [] };
+    if (round.trick && r.hole) thole = { pts: r.hole.pts || 0, tricks: r.hole.tricks || [], missed: !!r.hole.missed };
     if (round.trick && Array.isArray(r.tg)) r.tg.forEach((v, k) => { if (targets[k]) targets[k].hit = !!v; });
     lineUp();
     saveRun();   // startHole saved a fresh layout; put the real one back so a second reload can't reset the balls

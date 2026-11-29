@@ -58,6 +58,14 @@ const streakMult = n => n < 1 ? 1 : Math.min(3, 1 + 0.5 * (n - 1));
 // applies to it like the rest.
 const TRICK_PTS = { pot: 100, part: 200, long: 150, rocket: 100, catapult: 100 }, LONG_D = 600;   // rocket: a full-power shot that pots; catapult: a pot that went under the cat (23 Nov); points only too
 const TRIAL_S = 120;
+// From RULES.MORE_POINTS_FROM (29 Nov playtest: the multiplier scaled well but had little to multiply): flat points
+// that the multiplier then applies to. Clear: a ball on the table, for the shot that clears it; run-out: a table
+// cleared without a miss or foul; quick: a pot taken within QUICK_S of clock time (it only runs while you aim); bank2:
+// a ball potted off two or more cushions (in place of a bank's 200). Multi-ball pots escalate: 200, 600, 1,200...
+const MORE_PTS = { clear: 200, runOut: 500, quick: 100, bank2: 500 }, QUICK_S = 4;
+const morePoints = () => !!round?.trick && ruleOn(round.seed, RULES.MORE_POINTS_FROM);
+const extraPts = ex => morePoints() ? TRICK_PTS.part * ex * (ex + 1) / 2 : TRICK_PTS.part * ex;   // ex: balls after the first
+let aimFrom = TRIAL_S;   // the trial clock when this shot's aiming began (lineUp), for the quick-shot bonus
 const MULT = { pot: 0.5, trick: 0.1, gold: 0.2 };
 // How hot a multiplier feels, 0 at x1 to 1 at MULT_TOP (28 Nov playtest: someone reached x12, and the music, the
 // meter's colour and its bar had all topped out at x5, eight pots in). On a log curve, so the first pots still

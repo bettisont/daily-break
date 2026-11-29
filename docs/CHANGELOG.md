@@ -4,6 +4,18 @@ Newest first. One entry per dated change: what changed, why, and the key numbers
 `HANDOFF.md`; this is the history, including things that were tried and taken out (most are still in the git
 history under the commit named).
 
+## 29 Nov 2026 (night): more for the multiplier to multiply, from 1 Dec
+
+- **New flat points, all multiplied** (playtest: the multiplier scaled well but the points it applies to didn't),
+  behind `RULES.MORE_POINTS_FROM` (2026-12-01, so today's and tomorrow's leaderboards still compare; practice gets them
+  at once). `MORE_PTS` (state.js), in `scoreTrick` and the tally: **Clear** +200 a ball for the shot that clears the
+  table; **Run-out** +500 more if the table had no miss or foul (`thole.missed`); **Quick** +100 for a pot within
+  `QUICK_S` 4 s of clock time (it only runs while aiming; `aimFrom`, not the run's first shot); **multi-ball** pots
+  escalate (`extraPts`: double +200, triple +600, four +1,200; was +200 a ball); **Double bank** +500 for a ball potted
+  off two or more cushions (in place of a bank's 200). The multiplier's own rises are unchanged.
+- New test `trialplus`: the timed-run check on a practice course, where the new bonuses apply (`trial` still checks
+  today's rules on today's course).
+
 ## 29 Nov 2026 (evening): an ambience that builds with the levels, a lift on every level-up, mult callouts of their own
 
 - **Ambience** (playtest: the visuals should get more exciting with each level): `drawAmbience` (render.js), between the

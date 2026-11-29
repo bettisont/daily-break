@@ -151,6 +151,8 @@ upcoming day. Gate the change behind a date in `RULES` (`js/core.js`) instead, s
     in one step, and used to come off the end of the neighbouring cushion, or off both, up to 60° from the bank the aim
     line draws. Only corners that stick into the felt (`segCaps`: the L's and hourglass's inside corners, the island)
     still have rounded ends. No course changed (the layouts snapshot is identical); the `banks` test checks the oval.
+  - `MORE_POINTS_FROM` 2026-12-01: more flat points for the timed run's multiplier to apply to (`MORE_PTS`): Clear +200 a
+    ball, Run-out +500, Quick +100 (a pot within 4 s of aiming), escalating multi-ball pots, Double bank +500.
   - Folded in and always on (the old branches are deleted): par scoring and table shapes (12 Nov), spread-out racks
     (13 Nov), the short round with features and golden pockets (14 Nov). So 12-13 Nov no longer regenerate as they
     were played, and an old `?seed=` date opens a par practice round.

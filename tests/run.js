@@ -10,10 +10,12 @@
 //   smoke    a first visit: the intro card, "Let's play", one real shot through the pull cue, no errors.
 //   banks    on the oval (from RULES.SMOOTH_JOINS_FROM), the cue ball's first bounce off a cushion goes the way the aim
 //            line's trace draws it, at every angle and three paces (it was up to 60° off at the oval's joins, 28 Nov).
+//   trialplus the same on a practice course (always the newest rules: RULES.MORE_POINTS_FROM's bonuses for clearing a
+//            table, a run-out, a quick shot, multi-ball pots and double banks)
 //   trial    the timed trial (?trick): a short run of real shots (perfect strikes at potting aims), each shot's points
 //            and multiplier checked against the rules from the table's own record of the shot, the clock only
 //            running while aiming, and the run ending with a last shot and points that add up.
-// Usage: node tests/run.js [--update] [--only layouts,guide,fastsim,banks,smoke,trial]
+// Usage: node tests/run.js [--update] [--only layouts,guide,fastsim,banks,smoke,trial,trialplus]
 const { execFileSync } = require('child_process');
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -23,7 +25,7 @@ const LAYOUT_FROM = '2026-11-12', LAYOUT_TO = '2027-01-31', PRACTICE = ['practic
 const GUIDE_DAYS = ['2026-11-15', '2026-11-17', '2026-11-24'];
 const BANK_DAYS = ['2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07'];   // (oval holes, after SMOOTH_JOINS_FROM)
 const args = process.argv.slice(2), update = args.includes('--update');
-const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : ['layouts', 'guide', 'fastsim', 'banks', 'smoke', 'trial'];
+const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : ['layouts', 'guide', 'fastsim', 'banks', 'smoke', 'trial', 'trialplus'];
 const SEEN = { 'dailybreak:seenHelp': '1', 'dailybreak:tappedBall': '1', 'dailybreak:spinDemo': '1' };
 
 const days = (from, to) => { const out = []; for (let d = new Date(from + 'T12:00:00Z'); d <= new Date(to + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1)) out.push(d.toISOString().slice(0, 10)); return out; };
@@ -193,25 +195,34 @@ const tests = {
     return 'intro, first shot and its result played with no errors';
   },
 
-  async trial(browser, base) {
-    const p = await page(browser, base, { ...SEEN, 'dailybreak:firstShot': '1', 'dailybreak:pulled': '1', 'dailybreak:scratchSaved': '1', 'dailybreak:shotLogTip': '1' }, '?trick');
+  trial: (browser, base) => trialRun(browser, base, '?trick'),
+  trialplus: (browser, base) => trialRun(browser, base, '?trick&seed=bonus-run', true),
+};
+async function trialRun(browser, base, query, wantPlus = false) {
+  {
+    const p = await page(browser, base, { ...SEEN, 'dailybreak:firstShot': '1', 'dailybreak:pulled': '1', 'dailybreak:scratchSaved': '1', 'dailybreak:shotLogTip': '1' }, query);
     await p.waitForFunction(() => typeof round !== 'undefined' && round?.trick && phase === 'aim');
     // every strike is perfect, so the shot goes where the test aims; each resolved shot is checked against the rules
     await p.evaluate(() => {
       contact = () => ({ tip: { x: aim.spotX, y: aim.spotY }, quality: 'perfect', off: 0, spin: aim.spin, side: aim.side, power });
-      window.__bad = []; window.__shots = 0; window.__movingClock = []; window.__rockets = 0;
+      window.__bad = []; window.__shots = 0; window.__movingClock = []; window.__rockets = 0; window.__bonus = { clear: 0, runOut: 0, quick: 0 };
       const r0 = resolveShot;
       resolveShot = () => {
         const s = table.shot, t = tshot, pts = hs.points, m = hs.mult;
         if (!s || !t) return r0();
         const foul = !s.firstHit || s.scratch, pots = s.pots.filter(q => !q.ball.isCue).length;
+        // (MORE_POINTS_FROM's bonuses, worked out here from the shot's own record)
+        const plus = ruleOn(round.seed, RULES.MORE_POINTS_FROM), cleared = !table.remaining(), missed = thole.missed, nb = hole.balls.length;
         if (t.rocket && pots && !foul) window.__rockets++;
         r0();
         window.__shots++;
         const gain = hs.points - pts, round2 = v => Math.round(v * 100) / 100;
         // a potting shot raises the multiplier first and is multiplied by the new value (23 Nov)
         const wantM = foul ? 1 : !pots ? round2(1 + (m - 1) / 2) : round2(m + 0.5 + 0.1 * t.parts.length + (t.gold ? 0.2 : 0));
-        const want = foul || !pots ? 0 : Math.round((100 * pots + t.parts.reduce((a, k) => a + partPts(k), 0) + (t.long ? 150 : 0) + (t.rocket ? 100 : 0) + (t.catapult ? 100 : 0)) * (t.gold ? 2 : 1) * wantM);
+        const ex = t.parts.filter(k => k === 'Extra').length;
+        const more = !plus || foul || !pots ? 0 : (cleared ? 200 * nb + (missed ? 0 : 500) : 0) + (t.quick ? 100 : 0) + (200 * ex * (ex + 1) / 2 - 200 * ex) + 300 * (t.bank2 || 0);
+        if (plus && !foul && pots) { if (cleared) window.__bonus.clear++; if (cleared && !missed) window.__bonus.runOut++; if (t.quick) window.__bonus.quick++; }
+        const want = foul || !pots ? 0 : Math.round((100 * pots + t.parts.reduce((a, k) => a + partPts(k), 0) + (t.long ? 150 : 0) + (t.rocket ? 100 : 0) + (t.catapult ? 100 : 0) + more) * (t.gold ? 2 : 1) * wantM);
         if (gain !== want || Math.abs(hs.mult - wantM) > 1e-9) window.__bad.push(`shot ${window.__shots}: +${gain} (want +${want}), x${hs.mult} (want x${wantM}), parts ${t.parts}, gold ${t.gold}, long ${t.long}, rocket ${t.rocket}, catapult ${t.catapult}, foul ${foul}`);
       };
       trialLeft = 5;
@@ -235,17 +246,18 @@ const tests = {
       if (c1[1] === 'moving' && c1[0] !== c0) await p.evaluate(([a, b]) => window.__movingClock.push(`${a} -> ${b}`), [c0, c1[0]]);
     }
     await p.waitForFunction(() => round.done, null, { timeout: 30000 });
-    const r = await p.evaluate(() => ({ rockets: window.__rockets, bad: window.__bad, moving: window.__movingClock, shots: window.__shots, last: lastShot, points: round.points, hs: hs.points, logSum: (round.shotLog || []).reduce((a, x) => a + x.total, 0), tables: round.cards.length, share: shareText() }));
+    const r = await p.evaluate(() => ({ plus: ruleOn(round.seed, RULES.MORE_POINTS_FROM), bonus: window.__bonus, rockets: window.__rockets, bad: window.__bad, moving: window.__movingClock, shots: window.__shots, last: lastShot, points: round.points, hs: hs.points, logSum: (round.shotLog || []).reduce((a, x) => a + x.total, 0), tables: round.cards.length, share: shareText() }));
     if (p.errors.length) throw new Error('page errors: ' + p.errors.join(' | '));
     if (!r.shots) throw new Error('no shots were played');
+    if (wantPlus && (!r.plus || !r.bonus.clear || !r.bonus.quick)) throw new Error(`the newest rules' bonuses weren't exercised: ${JSON.stringify(r.bonus)}, rules on: ${r.plus}`);
     if (r.bad.length) throw new Error(`${r.bad.length} shot(s) scored against the rules:\n  ` + r.bad.join('\n  '));
     if (r.moving.length) throw new Error('the clock ran while the balls rolled: ' + r.moving.join(', '));
     if (!r.last) throw new Error('the run ended without its last shot');
     if (r.points !== r.hs || (r.shots <= 30 && r.logSum !== r.points)) throw new Error(`points don't add up: round ${r.points}, total ${r.hs}, shots ${r.logSum}`);
     if (!/^Daily Break · .+\n[\d,]+ points$/m.test(r.share) || /[▁▂▃▄▅▆▇█]/.test(r.share)) throw new Error('share text (day, points): ' + r.share);
-    return `${r.shots} shots (${r.rockets} rocket${r.rockets === 1 ? '' : 's'}), ${r.tables} table(s) cleared, ${r.points.toLocaleString('en-US')} points: every shot scored by the rules, clock stopped while rolling`;
-  },
-};
+    return `${r.shots} shots (${r.rockets} rocket${r.rockets === 1 ? '' : 's'}), ${r.tables} table(s) cleared, ${r.points.toLocaleString('en-US')} points${r.plus ? ` (bonuses: ${r.bonus.clear} clear, ${r.bonus.runOut} run-out, ${r.bonus.quick} quick)` : ''}: every shot scored by the rules, clock stopped while rolling`;
+  }
+}
 
 (async () => {
   execFileSync(path.join(ROOT, 'tools/build.sh'), { stdio: 'inherit' });
