@@ -860,10 +860,11 @@ const GUIDE_BUDGET = 3;
 // (29 Nov playtest: a clean strike on a lit line missed outright, skimming the pocket's edge. Measured: 40% of lit
 // lines had a pace where a clean strike, exactly on the line, slid past the jaw, because a line lit if the ball dropped
 // at any one pace, and many only just caught the pocket.) A line now lights only if it pots robustly with a clean
-// strike: at least ROBUST_RUN neighbouring guide paces in a row (phase 1), then the paces in between, the middle
-// pace with the aim a touch either way (ROBUST_WOBBLE) and as a Perfect strike (phase 2). The pocket lights once all
-// of that holds, a few frames after the aim settles.
-const ROBUST_RUN = 3, ROBUST_WOBBLE = 0.1 * Math.PI / 180;
+// strike: at least ROBUST_RUN neighbouring guide paces in a row (phase 1), then the paces in between and the middle
+// pace as a Perfect strike (phase 2). The pocket lights once all of that holds, a few frames after the aim settles.
+// (Also checking the aim 0.1° either way was tried the same evening and dropped: a clean strike goes exactly on the
+// aim, and it rejected half of the good lines, so the line hardly lit; the run of paces already catches edge skims.)
+const ROBUST_RUN = 3;
 function stepGuide(sp, sd) {
   const res = guideSim.res, t0 = performance.now();
   if (!res) return;
@@ -887,7 +888,7 @@ function stepGuide(sp, sd) {
         const mid = best[Math.floor(best.length / 2)];
         res.runs.set(i, best);
         for (let k = 1; k < best.length; k++) res.todo.push({ i, a: aim.angle, pw: +((best[k - 1] + best[k]) / 2).toFixed(3) });
-        res.todo.push({ i, a: aim.angle - ROBUST_WOBBLE, pw: mid }, { i, a: aim.angle + ROBUST_WOBBLE, pw: mid }, { i, a: aim.angle, pw: mid, perfect: true });
+        res.todo.push({ i, a: aim.angle, pw: mid, perfect: true });
       }
     }
     if (!res.todo.length) for (const [i, run] of res.runs) if (!res.bad.has(i)) { res.pots.add(i); res.paces.set(i, run); }
