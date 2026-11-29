@@ -5,17 +5,20 @@
 //            generator silently changes everyone's course, today's included. Run `npm run test:update` only when a
 //            change is meant to alter layouts, and never for today or any day already played.
 //   guide    sweeps the aim across every ball on sample days: whenever the guide lights a pocket, the ball the line
-//            follows really drops into it (at some pace the guide tries, struck both perfectly and Perfect).
+//            follows really drops into it, struck both perfectly and Perfect, and (since 29 Nov) a clean strike pots it
+//            at every pace across the range the guide found.
 //   fastsim  the guide's early-exit simulation (guidePotsAt) finds exactly the pots a full simulation does.
 //   smoke    a first visit: the intro card, "Let's play", one real shot through the pull cue, no errors.
 //   banks    on the oval (from RULES.SMOOTH_JOINS_FROM), the cue ball's first bounce off a cushion goes the way the aim
 //            line's trace draws it, at every angle and three paces (it was up to 60° off at the oval's joins, 28 Nov).
 //   trialplus the same on a practice course (always the newest rules: RULES.MORE_POINTS_FROM's bonuses for clearing a
 //            table, a run-out, a quick shot, multi-ball pots and double banks)
+//   ghost    (RULES.GHOST_FIRST_FROM) on a practice course, sweeping aims with follow, stun and draw: the cue ball never
+//            touches its first ball again after hitting it, and it still hits other balls; with the rule off there are kisses
 //   trial    the timed trial (?trick): a short run of real shots (perfect strikes at potting aims), each shot's points
 //            and multiplier checked against the rules from the table's own record of the shot, the clock only
 //            running while aiming, and the run ending with a last shot and points that add up.
-// Usage: node tests/run.js [--update] [--only layouts,guide,fastsim,banks,smoke,trial,trialplus]
+// Usage: node tests/run.js [--update] [--only layouts,guide,fastsim,banks,smoke,ghost,trial,trialplus]
 const { execFileSync } = require('child_process');
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -25,7 +28,7 @@ const LAYOUT_FROM = '2026-11-12', LAYOUT_TO = '2027-01-31', PRACTICE = ['practic
 const GUIDE_DAYS = ['2026-11-15', '2026-11-17', '2026-11-24'];
 const BANK_DAYS = ['2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07'];   // (oval holes, after SMOOTH_JOINS_FROM)
 const args = process.argv.slice(2), update = args.includes('--update');
-const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : ['layouts', 'guide', 'fastsim', 'banks', 'smoke', 'trial', 'trialplus'];
+const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : ['layouts', 'guide', 'fastsim', 'banks', 'smoke', 'ghost', 'trial', 'trialplus'];
 const SEEN = { 'dailybreak:seenHelp': '1', 'dailybreak:tappedBall': '1', 'dailybreak:spinDemo': '1' };
 
 const days = (from, to) => { const out = []; for (let d = new Date(from + 'T12:00:00Z'); d <= new Date(to + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1)) out.push(d.toISOString().slice(0, 10)); return out; };
@@ -87,10 +90,19 @@ const tests = {
           for (let bi = 0; bi < table.balls.length; bi++) {
             const bb = table.balls[bi], c = table.cue, a0 = Math.atan2(bb.y - c.y, bb.x - c.x);
             for (let d = -4; d <= 4; d += 0.1) {
-              aim.angle = a0 + d * Math.PI / 180; draw(performance.now() / 1000, 0); out.frames++;
+              // (since 29 Nov a line lights only once its robustness checks finish, over a few frames: draw until done)
+              aim.angle = a0 + d * Math.PI / 180;
+              for (let k = 0; k < 160; k++) { draw(performance.now() / 1000, 0); if (guideSim.exact) break; }
+              draw(performance.now() / 1000, 0); out.frames++;
               if (!guideSim.pks.length) continue;
               out.lit++;
               const P = guideSim.pks[0];
+              // the guarantee (29 Nov): a clean strike exactly on the line pots it at every pace across the range found
+              const run = guideSim.paces.get(P) || [];
+              for (let pw = Math.min(...run); pw <= Math.max(...run) + 1e-9; pw += 0.05) {
+                const s = simulate(table, aim.angle, pw, aim.spin), b = s.shot.firstHit;
+                if (!(b && !s.shot.scratch && s.shot.pots.some(q => q.ball === b && q.pocket === P))) out.bad.push(`${day} hole ${hi + 1} ball ${bi} ${d.toFixed(1)}°: lit pocket ${P}, but a clean strike at pace ${pw.toFixed(2)} (in its range ${run}) doesn't pot it`);
+              }
               // (since 23 Nov the guide also tries paces in between its own, and only lights a pot that drops with a
               // perfect-aim strike AND a Perfect one: both must hold at one of those paces)
               const drops = s => { const b = s.shot.firstHit; return b && !s.shot.scratch && s.shot.pots.some(q => q.ball === b && q.pocket === P); };
@@ -193,6 +205,38 @@ const tests = {
     await p.waitForTimeout(1500);
     if (p.errors.length) throw new Error('page errors: ' + p.errors.join(' | '));
     return 'intro, first shot and its result played with no errors';
+  },
+
+  async ghost(browser, base) {
+    const p = await page(browser, base, SEEN, '?trick&seed=ghost-check');
+    await p.waitForFunction(() => typeof phase !== 'undefined' && phase === 'aim');
+    const r = await p.evaluate(() => {
+      const out = { on: { kiss: 0, other: 0 }, off: { kiss: 0, other: 0 }, shots: 0, ghostOn: table.ghost };
+      for (let hi = 0; hi < HOLES; hi++) {
+        startHole(hi); phase = 'aim';
+        for (const ghost of [true, false]) for (const sp of [0.6, 0, -0.6]) for (let k = 0; k < 24; k++) {
+          const t = cloneTable(table); t.ghost = ghost; t.shoot(k / 24 * TAU, 0.6, sp, 0); if (ghost) out.shots++;
+          const tally = out[ghost ? 'on' : 'off'];
+          t.ev = (kind, e) => { if (kind !== 'hit' || !t.shot.firstHit) return; const cue = e.a === t.cue || e.b === t.cue, other = e.a === t.cue ? e.b : e.a;
+            if (cue && other === t.shot.firstHit && t.shot.firstSeen) tally.kiss++; else if (cue && other !== t.shot.firstHit) tally.other++; if (cue && other === t.shot.firstHit) t.shot.firstSeen = true; };
+          for (let n = 0; n < 9000 && t.moving(); n++) t.step();
+        }
+      }
+      // and the guide never shows a kiss warning with the rule on (it looked for the balls overlapping, 29 Nov)
+      out.kissWarnings = 0;
+      for (let hi = 0; hi < HOLES; hi++) { startHole(hi); phase = 'aim';
+        for (const sp of [0.6, -0.6]) { aim.spin = sp; for (const l of allLines(table).filter(l => !l.blocked).slice(0, 4)) for (let d = -1; d <= 1; d += 0.5) {
+          aim.angle = l.angle + d * Math.PI / 180; guideSim.key = `ghost-${hi}-${sp}-${l.angle}-${d}`; guideSim.kiss = null;
+          const b = trace(table, table.cue.x, table.cue.y, Math.cos(aim.angle), Math.sin(aim.angle)).ball; if (b && kissAt(b)) out.kissWarnings++; } } }
+      return out;
+    });
+    if (p.errors.length) throw new Error('page errors: ' + p.errors.join(' | '));
+    if (!r.ghostOn) throw new Error("the practice course's table doesn't have the rule on");
+    if (r.kissWarnings) throw new Error(`${r.kissWarnings} kiss warning(s) shown with the rule on: there are no kisses to warn about`);
+    if (!r.off.kiss) throw new Error('no kisses even with the rule off: the check is not exercising anything');
+    if (r.on.kiss) throw new Error(`${r.on.kiss} kiss(es) with the rule on: the cue ball touched its first ball again`);
+    if (!r.on.other) throw new Error("the cue ball never hit a second ball with the rule on: it should still hit other balls");
+    return `${r.shots} shots with the rule on: no kisses (${r.off.kiss} with it off), and the cue ball still hit other balls ${r.on.other} times`;
   },
 
   trial: (browser, base) => trialRun(browser, base, '?trick'),

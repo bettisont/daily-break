@@ -4,6 +4,82 @@ Newest first. One entry per dated change: what changed, why, and the key numbers
 `HANDOFF.md`; this is the history, including things that were tried and taken out (most are still in the git
 history under the commit named).
 
+## 29 Nov 2026 (night): the lit line zaps on
+
+- **The zap** (playtest): as a line locks on to a pot, a laser shoots along it from the object ball to the pocket in
+  `ZAP_T` 0.11 s, starting slow and whipping into the pocket (it was 0.18 s, easing out, until the playtest asked for
+  quicker and a laser), a white-hot core in a warm glow with a bright streak behind the tip, bounces included, the line
+  ahead faint; then the steady glow and shimmer. The pocket's burst (still at most once a second) now goes off when the zap
+  arrives. The zap starts the moment the line becomes a pot, and the frame loop runs at 60 fps while it plays.
+
+## 29 Nov 2026 (night): a Perfect strike's wider pockets never take the cue ball, from 1 Dec
+
+- **The cue ball keeps the ordinary pockets on a Perfect strike** (playtest: "the white ball went in" on a shot the line
+  drew to its object ball). On the hourglass, the cue ball's line to the 3 ball passed 26 px from the waist pocket: an
+  ordinary pocket (25 px) lets it by, but a Perfect strike's 12% wider pocket (28 px) swallowed it on the way, so a
+  Perfect strike scratched where a clean one potted the 3 (and the guide, which checks both, stayed dark without saying
+  why). Now (`Table.cueOrdinary`, `RULES.PERFECT_CUE_FROM` 2026-12-01; practice at once) the wider pockets are for the
+  object balls only. Player shots only, so no course changes. That aim now lights, and a Perfect strike pots it.
+- **A scratch on the way shows on the line**: if the cue ball drops into a pocket before reaching anything at your pace
+  (`cueScratchAt`, one short sim), its line runs into that pocket with a red cross, and no object-ball line is drawn.
+
+## 29 Nov 2026 (late): the lit line comes on smoothly, while you aim
+
+- **Two-cushion banks light up** (playtest: a long bank off two cushions into the golden pocket went in and never lit).
+  `GUIDE_CUSH` 1 -> 2: the line draws up to two bounce legs (the second fainter) and lights pots off up to two
+  cushions, with the same reliability rule. Two things had also stopped such banks: the line never bounced off the
+  cushion beside a pocket (so a bank off it was never drawn or checked), and the guide only checked pockets the line it
+  drew ended in. Both fixed. Re-measured on 27-29 Nov courses: 54 aims light (was 42), and 540 of 540 clean strikes
+  inside the pace range found pot; the guide test covers 229 lit aims (was 193).
+- An unlit line draws one bounce leg, as before (playtest: two bounces on every miss zig-zagged across the table and
+  looked janky); only a lit two-cushion pot draws both. The guide still searches both legs for pots.
+
+- **An unlit line is drawn like any other miss** (playtest: it stopped halfway to the pocket and faded, unlike every
+  other line that misses). It used to end short of a pocket it pointed into but didn't pot; now only a lit line runs
+  into a pocket (`objPath`'s `toPk`), and an unlit one runs on to the jaw or cushion the ball really meets, with the
+  usual bounce leg where there is one.
+- **The pockets are drawn the size that catches a ball** (playtest: make them consistent with the line). The hole is
+  now exactly `p.cap` (a ball drops when its centre is inside it), with a thin rim; it was drawn out to 34 px with its
+  rim on a 30 px pocket, so a line that hit the cushion just beside a pocket ended on the pocket and looked like it went
+  in. And an unlit line that meets the cushion beside a pocket now shows the ball coming back off it (it used to just
+  stop there). So a line that ends inside the black goes in; one that stops on the rim and bounces doesn't.
+
+- **The lit line no longer flickers on after the thumb lifts** (playtest: "janky"). The cause: every new aim threw away
+  the robustness checks still running for the last one (`stepGuide`), so while the aim kept moving they never finished,
+  and the line only lit a moment after it stopped. Now the check under way is finished first while the aim stays
+  within `GUIDE_FINISH` (1°) of it, and until the exact aim's own answer is in, the glow goes by the answer for the
+  nearest aim checked (`guideSim.recent`, within `GLOW_HOLD` 0.35°). The glow (line and ring) fades in over about
+  0.15 s and out over 0.2 s (`guideSim.glow`) rather than switching, and the lock-on flare fires once it's properly
+  on. Measured on slow drags across pots: the line lights during the drag and switches on and off once, where before it
+  stayed dark until the aim stopped. What's lit is unchanged: `pks` and the guide test still use the exact answer.
+
+## 29 Nov 2026 (night): the cue ball passes through its first ball, from 1 Dec
+
+- **No more kisses** (playtest idea): after the cue ball hits the shot's first ball, it passes through that ball for the
+  rest of the shot (`Table.ghost`, `RULES.GHOST_FIRST_FROM` 2026-12-01; practice at once), so it can't come back into
+  it and knock it off its line; it still hits every other ball (cannons, and knocking other balls, unchanged). While
+  they overlap the cue ball goes see-through with a faint dashed ring. Player shots only: the game sets `table.ghost`
+  in `startHole`, and course generation's tables never have it, so no course changes (layouts snapshot unchanged). The
+  aim guide simulates the same rule (cloneTable keeps it), so kisses stop darkening lit lines. Switched on from 1 Dec,
+  not 30 Nov: some time zones were already on 30 Nov when it was built. New test `ghost`.
+- The kiss warning (the cue ball's path back into its ball, with a red cross) no longer shows with the rule on
+  (playtest): it looked for the two balls overlapping, which the cue ball passing through its ball now does. Checked
+  in the `ghost` test.
+
+## 29 Nov 2026 (evening): a lit line means a clean strike pots it
+
+- **The guide only lights robust pots** (playtest: a clean strike on a lit line missed outright). Measured on 27-29
+  Nov courses: 40% of lit lines had a pace where a clean strike, exactly on the line, skimmed past the pocket's edge
+  (10% of all clean strikes on lit lines), because a line lit if the ball dropped at any one pace. Now (`stepGuide`,
+  `ROBUST_RUN`, `ROBUST_WOBBLE`) it lights only if a clean strike pots at 3+ neighbouring guide paces in a row, at the
+  paces between them, and as a Perfect strike. Re-measured: outright misses on lit lines 10.4% -> 1.9% (only at paces
+  far outside the range found), and inside that range 440 of 440 clean strikes potted; 42 aims light where 55 did. Also
+  requiring the aim 0.1° either way to pot was tried first and dropped the same evening (playtest: "the line isn't
+  lighting up anymore"): it rejected half of the good lines (23 lit), and a clean strike has no aim error anyway. No
+  pace band (playtest: not wanted).
+- The `guide` test now waits for the guide to finish each aim (it saw 3 lit aims instead of ~100) and checks the
+  guarantee: a clean strike pots at every pace across the range the guide found.
+
 ## 29 Nov 2026 (later still): the Points chip keeps its size
 
 - **Points chip** (playtest: five-figure totals squashed up against the label, and from six figures the chip pushed

@@ -215,6 +215,8 @@ function startHole(i) {
   if (i === 2) track('level3');
   hole = makeHole(round.seed, i);
   table = new Table(hole, onEvent);
+  table.ghost = ruleOn(round.seed, RULES.GHOST_FIRST_FROM);
+  table.cueOrdinary = ruleOn(round.seed, RULES.PERFECT_CUE_FROM);   // (a Perfect strike's wider pockets never take the cue ball)   // (the shot's first ball can't be kissed by the cue ball)
   // The cat hops over the balls (23 Nov playtest: it got in the way and was annoying): in play it is out of the
   // physics (bumps), so nothing hits it, and it springs up as a ball comes by (drawTableCat). Course generation builds
   // its own tables with the cat solid, so where it sits, and every course, is unchanged.

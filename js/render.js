@@ -570,9 +570,11 @@ function drawFelt(t) {
   if (!sh) { ctx.strokeStyle = P.line; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, H * 0.75); ctx.lineTo(W, H * 0.75); ctx.stroke(); }
   ctx.restore();   // end of the felt clip
   table.pk.forEach((p, i) => {
-    const pr = Math.min(p.cap, R * 1.75) * 0.95;
-    ctx.fillStyle = P.pocketRim; ctx.beginPath(); ctx.arc(p.x, p.y, pr + 6, 0, TAU); ctx.fill();
-    if (P.ring) { ctx.strokeStyle = P.ring; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, pr + 6, 0, TAU); ctx.stroke(); }
+    // The hole is exactly where a ball drops: its centre inside p.cap (29 Nov playtest: the hole and rim were drawn out
+    // to 34 px on a 30 px pocket, so a line that hit the cushion beside the pocket looked like it went in). A thin rim.
+    const pr = p.cap;
+    ctx.fillStyle = P.pocketRim; ctx.beginPath(); ctx.arc(p.x, p.y, pr + 3, 0, TAU); ctx.fill();
+    if (P.ring) { ctx.strokeStyle = P.ring; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, pr + 3, 0, TAU); ctx.stroke(); }
     if (!table.openPocket(i)) {
       ctx.fillStyle = '#9a6c48'; ctx.beginPath(); ctx.arc(p.x, p.y, pr, 0, TAU); ctx.fill();
       ctx.strokeStyle = '#5e3c26'; ctx.lineWidth = 3; const k = R * 0.6;
@@ -721,7 +723,7 @@ function tag(x, y, text, bg, fg, size = 11, below = false) {
 let tunAimWant = false, tunAimFrom = 0;
 function drawAim(t) {
   tunAimWant = false;
-  if (phase !== 'aim' && !(phase === 'strike' && strike.t < 0)) { guideLock.on = false; return; }
+  if (phase !== 'aim' && !(phase === 'strike' && strike.t < 0)) { guideLock.on = false; guideSim.glow = 0; guideSim.recent = []; guideSim.zap = null; return; }
   const c = table.cue, dx = Math.cos(aim.angle), dy = Math.sin(aim.angle);
   const fb = table.balls[aim.bi];
   drawSpinPaths();
@@ -757,7 +759,9 @@ const rollingWalls = (t, b) => (b.wallPts || []).filter(([x, y]) => { const i = 
 // The ring lights for pots the lines show: the cue ball straight to its first ball (GUIDE_KICK cushions), and the
 // potted ball off at most GUIDE_CUSH cushions.
 const GUIDE_A = 0.55;   // how strong the guide's lines are (1 was the old, bolder look)
-const GUIDE_KICK = 0, GUIDE_CUSH = 1, GUIDE_PACES = [0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95];
+// (GUIDE_CUSH 2 since 29 Nov playtest: a long bank off two cushions into the golden pocket went in and never lit; the
+// line now draws up to two bounce legs and lights pots off up to two cushions)
+const GUIDE_KICK = 0, GUIDE_CUSH = 2, GUIDE_PACES = [0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95];
 // The pockets the guide would light for one shot on table t (a perfect strike at pace pw with this spin): only
 // pots of the ball the line follows (the first ball the cue ball meets), with the cue ball straight to it and the
 // potted ball off at most GUIDE_CUSH cushions, and no scratch. startUnpotted uses it (guidePots); it's the same
@@ -816,6 +820,9 @@ function guideCandidates(c, dx, dy, hit) {
     if (!h.ball || !isFinite(h.t)) return out;
     const gx = sx + dx * h.t, gy = sy + dy * h.t, b = h.ball, segs = [];
     const end = guidePath(b.x, b.y, (b.x - gx) / (2 * R), (b.y - gy) / (2 * R), b, segs);
+    // (and the path as an unlit line draws it, bouncing off cushions near pockets too, so a bank that comes off the
+    // cushion beside a pocket and on into another is checked: 29 Nov playtest, a two-cushion bank never lit)
+    guidePath(b.x, b.y, (b.x - gx) / (2 * R), (b.y - gy) / (2 * R), b, segs, false);
     if (end != null) { out.add(end); out.ends = end; }
     table.pk.forEach((p, i) => {
       if (!table.openPocket(i)) return;
@@ -832,6 +839,9 @@ let guidePath = null;   // (set by drawGuide: its objPath, for guideCandidates)
 // object ball, and nothing showed it while aiming). One sim at your pace (0.05 steps) follows the cue ball after it
 // first hits the ball: if it meets that ball again, its path up to there comes back, with the point where they meet.
 function kissAt(ball) {
+  // (from RULES.GHOST_FIRST_FROM the cue ball passes through its first ball, so there's no kiss to show: 29 Nov playtest,
+  // the warning still came up because it looked for the two balls overlapping, which passing through now does)
+  if (table.ghost) return null;
   const pw = Math.max(0.05, Math.round((hold ? power : (lastPower || 0.4)) * 20) / 20), k = `${guideSim.key}:${pw}`;
   if (guideSim.kiss?.k === k) return guideSim.kiss.v;
   const bi = table.balls.indexOf(ball);
@@ -853,22 +863,67 @@ function kissAt(ball) {
   guideSim.kiss = { k, v };
   return v;
 }
+// Does the cue ball drop into a pocket before it reaches anything (29 Nov playtest: the line ran past the hourglass's
+// waist pocket to the 3 ball, but the cue ball fell in on the way)? One sim at your pace, just the cue ball's run to its
+// first contact: if it's potted first, where it dropped and its path there. Kept for the last aim and pace.
+function cueScratchAt() {
+  const pw = Math.max(0.05, Math.round((hold ? power : (lastPower || 0.4)) * 20) / 20), k = `${guideSim.key}:${pw}`;
+  if (guideSim.scr?.k === k) return guideSim.scr.v;
+  const s = cloneTable(table); s.shoot(aim.angle, pw, aim.spin, aim.side);
+  const c = s.cue, pts = [[c.x, c.y]];
+  let v = null;
+  for (let n = 0; n < 4000 && s.moving() && !s.shot.firstHit; n++) {
+    s.step();
+    if (n % 3 === 0 && !c.potted) pts.push([c.x, c.y]);
+    if (c.potted) { const i = s.pk.findIndex(p => Math.hypot(p.x - c.x, p.y - c.y) < p.cap + 2); v = { pts, pocket: i >= 0 ? i : null }; break; }
+  }
+  guideSim.scr = { k, v };
+  return v;
+}
 // Work through the current aim's paces (guideSim.res.todo), at least one and then as many as fit in GUIDE_BUDGET ms.
 // A pace adds the pockets the followed ball drops into, struck perfectly and Perfect. If none of the paces pots into
 // the pocket the line ends in, the in-between paces are tried too (some pots only drop between two guide paces).
 const GUIDE_BUDGET = 3;
+// (29 Nov playtest: a clean strike on a lit line missed outright, skimming the pocket's edge. Measured: 40% of lit
+// lines had a pace where a clean strike, exactly on the line, slid past the jaw, because a line lit if the ball dropped
+// at any one pace, and many only just caught the pocket.) A line now lights only if it pots robustly with a clean
+// strike: at least ROBUST_RUN neighbouring guide paces in a row (phase 1), then the paces in between and the middle
+// pace as a Perfect strike (phase 2). The pocket lights once all of that holds, a few frames after the aim settles.
+// (Also checking the aim 0.1° either way was tried the same evening and dropped: a clean strike goes exactly on the
+// aim, and it rejected half of the good lines, so the line hardly lit; the run of paces already catches edge skims.)
+const ZAP_T = 0.11, ROBUST_RUN = 3, GLOW_HOLD = 0.35 * Math.PI / 180, GUIDE_FINISH = 1 * Math.PI / 180, NO_POTS = new Set();   // (GLOW_HOLD, GUIDE_FINISH: drawGuide)
 function stepGuide(sp, sd) {
   const res = guideSim.res, t0 = performance.now();
   if (!res) return;
-  while (res.todo.length && (performance.now() - t0 < GUIDE_BUDGET || res.todo.length === (res.mid ? GUIDE_PACES_MID : GUIDE_PACES).length)) {
-    const pw = res.todo.shift();
-    for (const i of guidePotsAt(table, aim.angle, pw, sp, GUIDE_KICK, GUIDE_CUSH, sd)) {
-      if (!potsPerfect(aim.angle, pw, sp, sd, i)) continue;
-      res.pots.add(i);
-      if (!res.paces.has(i)) res.paces.set(i, []);
-      const v = res.paces.get(i); v.push(pw); v.sort((a, b) => a - b);
+  while (res.todo.length && (performance.now() - t0 < GUIDE_BUDGET || res.first)) {
+    res.first = false;
+    const job = res.todo.shift();
+    if (typeof job === 'number') {   // phase 1: one guide pace, a clean strike
+      for (const i of guidePotsAt(table, res.a, job, sp, GUIDE_KICK, GUIDE_CUSH, sd)) { if (!res.norm.has(i)) res.norm.set(i, new Set()); res.norm.get(i).add(job); }
+    } else if (!res.bad.has(job.i)) {   // phase 2: a check for one pocket (once it has failed one, the rest are skipped)
+      const ok = job.perfect ? potsPerfect(job.a, job.pw, sp, sd, job.i) : guidePotsAt(table, job.a, job.pw, sp, GUIDE_KICK, GUIDE_CUSH, sd).includes(job.i);
+      if (!ok) res.bad.add(job.i);
     }
-    if (!res.todo.length && !res.mid && res.ends != null && !res.pots.has(res.ends)) { res.mid = true; res.todo = [...GUIDE_PACES_MID]; }
+    if (res.todo.length) continue;
+    if (res.phase === 1) {
+      // the longest run of neighbouring paces each pocket pots at; ROBUST_RUN or more goes on to phase 2
+      res.phase = 2;
+      for (const [i, set] of res.norm) {
+        let run = [], best = [];
+        for (const pw of GUIDE_PACES) { if (set.has(pw)) { run.push(pw); if (run.length > best.length) best = [...run]; } else run = []; }
+        if (best.length < ROBUST_RUN) continue;
+        const mid = best[Math.floor(best.length / 2)];
+        res.runs.set(i, best);
+        for (let k = 1; k < best.length; k++) res.todo.push({ i, a: res.a, pw: +((best[k - 1] + best[k]) / 2).toFixed(3) });
+        res.todo.push({ i, a: res.a, pw: mid, perfect: true });
+      }
+    }
+    if (!res.todo.length) {
+      for (const [i, run] of res.runs) if (!res.bad.has(i)) { res.pots.add(i); res.paces.set(i, run); }
+      // (the finished answers for the last few aims, for the glow's hold: drawGuide uses the one nearest the aim)
+      if (guideSim.recent?.[0]?.table !== table) guideSim.recent = [];
+      guideSim.recent.unshift({ pks: res.pots, a: res.a, table }); guideSim.recent.length = Math.min(guideSim.recent.length, 12);
+    }
   }
 }
 // In the timed run the lines warm from cream towards gold as the multiplier climbs (28 Nov playtest), on multHeat's curve
@@ -917,10 +972,43 @@ function drawGuide(c, dx, dy, hit, t) {
   // The ring and the bright line are one signal, decided once the line is drawn (finishGuide, below): they light
   // only when the pocket the line goes into is one the ball really drops into at some pace.
   guideSim.pks = [];
+  // (29 Nov playtest: the lit line was janky, flickering on after the thumb came off.) The glow fades in and out
+  // (guideSim.glow, 0-1) rather than switching, and while a new aim is still being checked it holds on if the line was
+  // lit a moment ago a hair away (GLOW_HOLD) into the same pocket, so dragging across a pot doesn't flicker. pks stays
+  // the true answer (tests and the rest of the game read it); the glow is only how it looks.
+  const gdt = clamp(t - (guideSim.glowT ?? t), 0, 0.1); guideSim.glowT = t;
+  let glowWant = 0;
   // On target: the object ball's line into a pocket that really pots lights up warm and bright with a soft glow, and a
   // shimmer runs along it towards the pocket. The moment it locks on, it flares (wider, brighter) and ticks.
   const lockK = clamp((t - guideLock.at) / 0.6, 0, 1), flare = guideLock.fired ? (1 - lockK) ** 2 : 0;
+  // The zap (29 Nov playtest): as a line locks on to a pot, a laser shoots along it from the object ball to the pocket in
+  // ZAP_T, lighting it up behind it (the line ahead stays faint), and the pocket's burst goes off as it arrives.
+  const zapK = pk => { const z = guideSim.zap; return z && z.pk === pk && t - z.at < ZAP_T ? clamp((t - z.at) / ZAP_T, 0, 1) : 1; };
+  const zapPath = (segs, k) => {
+    // like a laser (29 Nov playtest: quicker, and not at a steady speed): it starts out slow and whips into the pocket,
+    // a white-hot core in a warm glow, with a brighter streak just behind the head and a flare at its tip
+    const lens = segs.map(([ax, ay, bx, by]) => Math.hypot(bx - ax, by - ay)), total = lens.reduce((x, y) => x + y, 0) || 1;
+    const reach = Math.pow(k, 2.4) * total, STREAK = 90;
+    // the path from `from` to `to` (distances along it), as one stroke
+    const part = (from, to) => { let at = 0; ctx.beginPath(); segs.forEach(([ax, ay, bx, by], n) => {
+      const L = lens[n] || 1, a0 = Math.max(from, at), a1 = Math.min(to, at + L);
+      if (a1 > a0) { ctx.moveTo(ax + (bx - ax) * (a0 - at) / L, ay + (by - ay) * (a0 - at) / L); ctx.lineTo(ax + (bx - ax) * (a1 - at) / L, ay + (by - ay) * (a1 - at) / L); }
+      at += L; }); };
+    let hx = segs[0][0], hy = segs[0][1], at = 0;
+    for (let n = 0; n < segs.length; n++) { const L = lens[n] || 1, [ax, ay, bx, by] = segs[n]; if (at + L >= reach) { const f = (reach - at) / L; hx = ax + (bx - ax) * f; hy = ay + (by - ay) * f; break; } at += L; hx = bx; hy = by; }
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = `rgba(255,246,222,${0.3 * GUIDE_A})`; ctx.lineWidth = 2; part(0, total); ctx.stroke();   // the path ahead, faint
+    ctx.shadowColor = 'rgba(255,200,110,1)'; ctx.shadowBlur = 16 * view.s * view.dpr;
+    ctx.strokeStyle = 'rgba(255,214,150,.9)'; ctx.lineWidth = 4; part(0, reach); ctx.stroke();   // the beam's glow
+    ctx.shadowBlur = 0; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; part(0, reach); ctx.stroke();   // its white-hot core
+    ctx.shadowColor = 'rgba(255,240,210,1)'; ctx.shadowBlur = 22 * view.s * view.dpr; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 5;
+    part(Math.max(0, reach - STREAK), reach); ctx.stroke();   // the streak just behind the head
+    ctx.shadowBlur = 30 * view.s * view.dpr; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(hx, hy, 6, 0, TAU); ctx.fill();   // the tip
+    ctx.restore();
+  };
   const onTargetPath = segs => {
+    const zk = zapK(guideSim.glowPk);
+    if (zk < 1) { zapPath(segs, zk); return; }
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.shadowColor = 'rgba(255,210,120,1)'; ctx.shadowBlur = (14 + 22 * flare) * view.s * view.dpr;
     ctx.strokeStyle = `rgba(255,246,222,${0.9 + 0.1 * flare})`; ctx.lineWidth = 3.5 + 4 * flare;
@@ -941,6 +1029,17 @@ function drawGuide(c, dx, dy, hit, t) {
   // from (sx, sy): the dashed line to the first thing it meets, a ghost ball there, and the object ball's straight line
   const cueLeg = (sx, sy, h, off) => {
     if (!isFinite(h.t)) return;
+    // the cue ball drops into a pocket on the way (a scratch): its line runs into that pocket with a red cross, and
+    // there's no ghost ball or object-ball line, since it never gets there
+    const scr = off ? cueScratchAt() : null;
+    if (scr) {
+      const p = scr.pocket != null ? table.pk[scr.pocket] : null, [lx, ly] = scr.pts[scr.pts.length - 1];
+      ctx.save(); ctx.setLineDash([5, 8]); ctx.strokeStyle = `rgba(251,248,240,${0.85 * GUIDE_A})`; ctx.lineWidth = 1.5;
+      ctx.beginPath(); scr.pts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(sx + dx * off, sy + dy * off)); if (p) ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.restore();
+      const xx = p ? p.x : lx, yy = p ? p.y : ly, r = 7, X = () => { ctx.beginPath(); ctx.moveTo(xx - r, yy - r); ctx.lineTo(xx + r, yy + r); ctx.moveTo(xx + r, yy - r); ctx.lineTo(xx - r, yy + r); ctx.stroke(); };
+      ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(251,248,240,.85)'; ctx.lineWidth = 6; X(); ctx.strokeStyle = '#e0573d'; ctx.lineWidth = 3.5; X(); ctx.restore();
+      return;
+    }
     const gx = sx + dx * h.t, gy = sy + dy * h.t;
     dash(sx + dx * off, sy + dy * off, gx, gy, 0.85);
     if (!h.ball) { ghost(gx, gy, 0.45); return; }
@@ -952,14 +1051,16 @@ function drawGuide(c, dx, dy, hit, t) {
   // the straight line only clips the pocket's mouth), or into a tunnel and on out of the far end, or a short fading stub.
   // The object ball's path as segments [ax, ay, bx, by, leg], ending in a pocket (pk) or not. Drawn after, so a pot
   // lights the whole path up, not just its last leg.
-  const objPath = (px, py, ux, uy, skip, from, depth, leg, segs) => {
+  // (toPk false: only a pocket that really pots ends the line; otherwise it runs on to the cushion or jaw it hits)
+  // (legs: how many bounce legs it may draw; an unlit line draws one, 29 Nov playtest: two looked janky on a miss)
+  const objPath = (px, py, ux, uy, skip, from, depth, leg, segs, toPk = true, legs = GUIDE_CUSH) => {
     const h = trace(table, px, py, ux, uy, skip);
     let pk = null;
     for (const i of guideSim.potsInto) {
       const p = table.pk[i], sAt = (p.x - px) * ux + (p.y - py) * uy, perp = Math.abs((p.x - px) * uy - (p.y - py) * ux);
       if (sAt > 0 && perp < p.cap + R && sAt <= h.t + p.cap + R && (!pk || sAt < pk.s)) pk = { i, s: sAt };
     }
-    pk = pk || pocketAlong(px, py, ux, uy, h.t);
+    if (toPk) pk = pk || pocketAlong(px, py, ux, uy, h.t);
     if (pk) { const e = toRim(px, py, ux, uy, pk); segs.push([px + ux * from, py + uy * from, px + ux * e, py + uy * e, leg]); return pk.i; }
     if (!isFinite(h.t)) return null;
     const x = px + ux * h.t, y = py + uy * h.t;
@@ -967,17 +1068,19 @@ function drawGuide(c, dx, dy, hit, t) {
     if (h.tunnel != null && depth < 1) {
       tunAimWant = true; tunAimFrom = h.tunnel;
       const o = tunExit(tunMouths(hole)[1 - h.tunnel]);
-      return objPath(o.x, o.y, ux, uy, skip, 0, depth + 1, leg, segs);
+      return objPath(o.x, o.y, ux, uy, skip, 0, depth + 1, leg, segs, toPk, legs);
     }
     // a line that stops in the jaws of a pocket the ball really drops into goes in (it ended ~3 px short on steep
     // approaches to a corner, and those pots stayed dark: 23 Nov review)
     const jp = [...guideSim.potsInto].find(i => jawOf(table, i, x, y));
     if (jp != null) return jp;
-    // a full line to the first thing it meets; off a cushion (or bumper) it carries on for one more leg, then stops
-    if (leg > 0 || h.ball || h.tunnel != null) return null;
+    // a full line to the first thing it meets; off a cushion (or bumper) it carries on, up to GUIDE_CUSH legs, then stops
+    if (leg >= legs || h.ball || h.tunnel != null) return null;   // (up to `legs` bounce legs)
     let nx = h.nx, ny = h.ny;
     if (h.bumper) { const d = Math.hypot(x - h.bumper.x, y - h.bumper.y) || 1; nx = (x - h.bumper.x) / d; ny = (y - h.bumper.y) / d; }
-    if (nx == null || table.pk.some(p => Math.hypot(p.x - x, p.y - y) < p.cap + R * 2.5)) return null;   // a bar, or a pocket's jaws
+    // (no leg off a bar. Off the cushion beside a pocket it bounces like anywhere else, since 29 Nov: it used to stop
+    // there, so a bank off that cushion and on into another pocket was never drawn or lit)
+    if (nx == null) return null;
     // off the cushion as the physics does it: the speed into it drops to e of itself, the speed along it is kept;
     // off a bumper or the cat, the way a simulation at your pace says it goes (bumperBounce)
     const k = ux * nx + uy * ny, e = h.bumper ? (h.bumper.cat ? CAT_E : BUMPER_E) : CUSHION_E;
@@ -985,15 +1088,25 @@ function drawGuide(c, dx, dy, hit, t) {
     const bd = h.bumper && skip ? bumperBounce(skip, h.bumper) : null;
     if (bd) [rx, ry] = bd;
     const rl = Math.hypot(rx, ry) || 1;
-    return objPath(x + nx * 0.5, y + ny * 0.5, rx / rl, ry / rl, skip, 0, depth, leg + 1, segs);
+    return objPath(x + nx * 0.5, y + ny * 0.5, rx / rl, ry / rl, skip, 0, depth, leg + 1, segs, toPk, legs);
   };
-  guidePath = (px, py, ux, uy, skip, segs) => objPath(px, py, ux, uy, skip, 0, 0, 0, segs);
+  guidePath = (px, py, ux, uy, skip, segs, toPk = true) => objPath(px, py, ux, uy, skip, 0, 0, 0, segs, toPk);
   const objLine = (px, py, ux, uy, skip, from) => {
     const segs = [], end = objPath(px, py, ux, uy, skip, from, 0, 0, segs);
-    if (end != null && guideSim.potsInto.has(end)) { guideSim.pks = [end]; onTargetPath(segs); return; }
-    // The line points into a pocket the ball doesn't actually drop into (it clips the jaws, or a bank comes off the
-    // cushion a little differently): fade it out short of the pocket, so it never looks like it goes in unlit. If it's
+    // until this aim's own answer is in, go by the answer for the nearest aim checked (within GLOW_HOLD)
+    const litNow = end != null && guideSim.potsInto.has(end);
+    let near = null;
+    for (const r of guideSim.recent || []) if (r.table === table && Math.abs(r.a - aim.angle) < GLOW_HOLD && (!near || Math.abs(r.a - aim.angle) < Math.abs(near.a - aim.angle))) near = r;
+    const held = end != null && !litNow && !guideSim.exact && !!near && near.pks.has(end);
+    if (litNow) guideSim.pks = [end];
+    if (litNow || held) { glowWant = 1; guideSim.glowPk = end; }
+    const g = end != null && end === guideSim.glowPk ? guideSim.glow || 0 : 0;
+    if (g > 0.99 || (end != null && end === guideSim.glowPk && zapK(end) < 1)) { onTargetPath(segs); return; }
+    if (g > 0.01) { ctx.save(); ctx.globalAlpha = g; onTargetPath(segs); ctx.restore(); ctx.save(); ctx.globalAlpha = 1 - g; }
+    // Not lit: drawn like any other line that misses (29 Nov playtest: it used to stop short of the pocket and fade, unlike
+    // every other miss), on to the cushion or jaw the ball really meets, and the usual one bounce leg. If it's
     // because the cue ball comes back into it (a kiss), show the cue ball's path to there and a small red cross.
+    const miss = []; objPath(px, py, ux, uy, skip, from, 0, 0, miss, false, 1);
     if (end != null && segs.length && !guideSim.res?.todo.length) {
       const kz = kissAt(skip);
       if (kz && kz.pts.length > 1) {
@@ -1005,27 +1118,36 @@ function drawGuide(c, dx, dy, hit, t) {
         ctx.restore();
       }
     }
-    if (end != null && segs.length) {
-      const [ax, ay, bx, by] = segs[segs.length - 1], L = Math.hypot(bx - ax, by - ay), k = Math.max(0, L - 2.5 * R) / (L || 1);
-      segs[segs.length - 1] = [ax, ay, ax + (bx - ax) * k, ay + (by - ay) * k, segs[segs.length - 1][4], true];
-    }
-    for (const [ax, ay, bx, by, leg, fade] of segs) { const a = leg ? 0.65 : 0.9; solid(ax, ay, bx, by, a, fade ? 0 : a); }
+    for (const [ax, ay, bx, by, leg, fade] of miss) { const a = [0.9, 0.65, 0.45][Math.min(leg, 2)]; solid(ax, ay, bx, by, a, fade ? 0 : a); }
+    if (g > 0.01) ctx.restore();
   };
   // after the lines: ring the pocket the lit line goes into, and flare when the aim first lands on a pot (at most
   // once a second, so a quick sweep across several pots sets off one burst, not a string of them; no sound)
   const finishGuide = () => {
-    if (!guideSim.pks.length) guideLock.on = false;
-    else if (!guideLock.on) {
+    // the glow eases towards lit (about 0.15 s in, 0.2 s out); the ring and the lock-on flare follow it
+    const gw = guideSim.glow || 0;
+    guideSim.glow = gw + (glowWant - gw) * Math.min(1, gdt * (glowWant > gw ? 14 : 10));
+    if (glowWant === 0 && guideSim.glow < 0.01) guideSim.glow = 0;
+    const g = guideSim.glow, pk = guideSim.glowPk;
+    if (glowWant === 0 && g < 0.5) { guideLock.on = false; guideSim.zap = null; }
+    else if (glowWant === 1 && !guideLock.on) {
       guideLock.on = true;
-      if (t - guideLock.at > 1) {
-        guideLock.at = t; guideLock.fired = true;
-        for (const i of guideSim.pks) { const p = table.pk[i], x = clamp(p.x, 0, W), y = clamp(p.y, 0, H); sparkle(x, y, '#ffe6a8', 12, 110); ring(x, y, '255,230,170', 34, 0.45, p.cap); }
-      }
+      // the zap every time it locks on; the pocket's burst when it arrives, at most once a second (as before)
+      if (pk != null) guideSim.zap = { at: t, pk, burst: t - guideLock.at > 1 };
     }
-    guideSim.pks.forEach(ringPocket);
+    const z = guideSim.zap;
+    if (z && z.burst && t - z.at >= ZAP_T) {
+      z.burst = false; guideLock.at = t; guideLock.fired = true;
+      const p = table.pk[z.pk], x = clamp(p.x, 0, W), y = clamp(p.y, 0, H); sparkle(x, y, '#ffe6a8', 14, 130); ring(x, y, '255,230,170', 38, 0.45, p.cap);
+    }
+    if (g > 0.01 && pk != null) { ctx.save(); ctx.globalAlpha = g; ringPocket(pk); ctx.restore(); }
   };
   const key = `${aim.angle}:${strokes}:${round.level}:${sp.toFixed(2)}:${sd.toFixed(2)}`;
-  if (guideSim.key !== key) {
+  // (29 Nov playtest: the lit line only came on after the thumb lifted.) A new aim used to throw away the checks still
+  // running for the last one, so while the aim kept moving they never finished. Now the one under way is finished first,
+  // while the aim stays within GUIDE_FINISH of it, and its answer shows for aims a hair away (GLOW_HOLD).
+  const cur = guideSim.res, finishing = cur && cur.todo.length && cur.table === table && cur.sp === sp && cur.sd === sd && Math.abs(cur.a - aim.angle) < GUIDE_FINISH;
+  if (guideSim.key !== key && !finishing) {
     // (kept only while the table is the same one with every ball where it was)
     const at = [table.cue, ...table.balls].map(b => b.potted ? '-' : `${b.x},${b.y}`).join(';') + `;${table.gp}`;
     if (guideSim.memoOf !== table || guideSim.memoAt !== at) { guideSim.memoOf = table; guideSim.memoAt = at; guideSim.memo = new Map(); }
@@ -1035,10 +1157,9 @@ function drawGuide(c, dx, dy, hit, t) {
       // (23 Nov review: 9 sims every time the aim moved stuttered the guide to ~12 fps on a phone during fine aiming)
       // The sims only run when the drawn object-ball path ends in, or passes close to, a pocket: most aims don't, and
       // a pot the ring could light runs along the drawn path. The paces are tried nearest your pull first, a few each
-      // frame within GUIDE_BUDGET ms (stepGuide), so the ring lights as soon as one drops and the rest of the pace band
-      // fills in over the next frames.
+      // frame within GUIDE_BUDGET ms (stepGuide), then the robustness checks; the ring lights once they all hold.
       const cands = guideCandidates(c, dx, dy, hit), pw0 = hold ? power : (lastPower || 0.4);
-      res = { pots: new Set(), paces: new Map(), cands, ends: cands.ends, todo: cands.size ? [...GUIDE_PACES].sort((x, y) => Math.abs(x - pw0) - Math.abs(y - pw0)) : [], mid: false };
+      res = { a: aim.angle, sp, sd, table, pots: new Set(), paces: new Map(), norm: new Map(), runs: new Map(), bad: new Set(), phase: 1, first: true, cands, ends: cands.ends, todo: cands.size ? [...GUIDE_PACES].sort((x, y) => Math.abs(x - pw0) - Math.abs(y - pw0)) : [] };
       if (guideSim.memo.size >= 400) guideSim.memo.delete(guideSim.memo.keys().next().value);
       guideSim.memo.set(mkey, res);
     }
@@ -1046,7 +1167,9 @@ function drawGuide(c, dx, dy, hit, t) {
     guideSim.key = key;
   }
   stepGuide(sp, sd);
-  guideSim.potsInto = guideSim.res.pots; guideSim.paces = guideSim.res.paces;
+  // the answer for exactly this aim, once it's in (an answer for an aim a hair away only holds the glow: objLine)
+  const exact = guideSim.res.a === aim.angle && !guideSim.res.todo.length;
+  guideSim.potsInto = exact ? guideSim.res.pots : NO_POTS; guideSim.paces = exact ? guideSim.res.paces : new Map(); guideSim.exact = exact;
   if (hit.tunnel != null) {
     // into a tunnel: the line stops at the mouth, the far end glows, and the line carries on out of it on the same
     // heading (the ball always leaves the far mouth heading the way it went in)
@@ -1416,7 +1539,16 @@ function draw(t, dt) {
     for (const [b, k] of tunPop) { const n = k + dt / 0.38; if (n > 1.4) tunPop.delete(b); else tunPop.set(b, n); }
     drawHeatTrails(dt);
     for (const b of table.balls) if (!b.potted && !b.uN) drawLiveBall(b);
-    if (!table.cue.potted && !table.cue.uN) drawLiveBall(table.cue);
+    if (!table.cue.potted && !table.cue.uN) {
+      // passing through its first ball (RULES.GHOST_FIRST_FROM): the cue ball goes see-through while they overlap, with
+      // a faint ring, so it reads as a rule rather than a glitch
+      const fh = table.ghost && table.shot?.firstHit, c = table.cue, dd = fh && !fh.potted ? Math.hypot(c.x - fh.x, c.y - fh.y) : Infinity;
+      if (dd < 2 * R + 6) {
+        const k = clamp((2 * R + 6 - dd) / (R + 6), 0, 1);
+        drawBall(c, c.x, c.y, 1, 1 - 0.6 * k);
+        ctx.save(); ctx.strokeStyle = `rgba(255,255,255,${0.55 * k})`; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(c.x, c.y, R + 2, 0, TAU); ctx.stroke(); ctx.restore();
+      } else drawLiveBall(c);
+    }
     drawCatHop(t);   // (a hopping cat is over the balls)
   }
   // the cue drives on through where the cue ball was, then eases back and fades

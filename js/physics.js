@@ -13,6 +13,8 @@ class Table {
     this.cat = hole.cat ? { ...hole.cat } : null;
     this.bumps = this.cat ? [...hole.bumpers, this.cat] : hole.bumpers;   // bumpers, plus the cat while it's on the felt
     this.gp = 0;   // how far the gate is open
+    this.ghost = false;
+    this.cueOrdinary = false;   // a Perfect strike's wider pockets are for the object balls only (set by the game: startHole)   // the cue ball passes through its first ball after hitting it (set by the game: startHole)
   }
   openPocket(i) { return !this.hole.closed.includes(i); }
   live() { return [this.cue, ...this.balls].filter(b => !b.potted); }
@@ -53,6 +55,9 @@ class Table {
       for (let j = i + 1; j < live.length; j++) {
         const a = live[i], b = live[j];
         if (!a.vx && !a.vy && !b.vx && !b.vy) continue;
+        // (from RULES.GHOST_FIRST_FROM, player shots only: the cue ball passes through the ball it hit first, 29 Nov
+        // playtest; course generation never sets this.ghost, so every course is unchanged)
+        if (this.ghost && s && s.firstHit && ((a === this.cue && b === s.firstHit) || (b === this.cue && a === s.firstHit))) continue;
         const dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy, min = 2 * R;
         if (d2 >= min * min || d2 === 0) continue;
         // rewind the pair to the exact moment of contact so the collision normal is precise
@@ -125,7 +130,9 @@ class Table {
         // (23 Nov playtest: a perfect hit shouldn't be punished for power; it was 15% more pace before). The cue ball
         // still rattles (a rattle there saves a scratch). Course generation never sets shot.perfect: no course changes.
         const pf = s?.perfect;
-        if (d >= pk.cap * (pf ? PERFECT_POCKET : 1)) continue;
+        // (from RULES.PERFECT_CUE_FROM, player shots only: the cue ball keeps the ordinary pockets on a Perfect strike, 29 Nov
+        // playtest: the wider pocket swallowed a cue ball rolling past the hourglass's waist pocket on its way to its ball)
+        if (d >= pk.cap * (pf && !(b.isCue && this.cueOrdinary) ? PERFECT_POCKET : 1)) continue;
         const sp = Math.hypot(b.vx, b.vy);
         if (!(pf && !b.isCue) && sp > potMax(this.hole)) {
           // too hot: it rattles in the jaws and spits back out
