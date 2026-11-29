@@ -6,9 +6,10 @@ history under the commit named).
 
 ## 29 Nov 2026 (night): the lit line zaps on
 
-- **The zap** (playtest): as a line locks on to a pot, a bright head races along it from the object ball to the pocket
-  in `ZAP_T` 0.18 s (easing out as it arrives), lighting the line up behind it, bounces included, with the line ahead
-  faint; then the steady glow and shimmer. The pocket's burst (still at most once a second) now goes off when the zap
+- **The zap** (playtest): as a line locks on to a pot, a laser shoots along it from the object ball to the pocket in
+  `ZAP_T` 0.11 s, starting slow and whipping into the pocket (it was 0.18 s, easing out, until the playtest asked for
+  quicker and a laser), a white-hot core in a warm glow with a bright streak behind the tip, bounces included, the line
+  ahead faint; then the steady glow and shimmer. The pocket's burst (still at most once a second) now goes off when the zap
   arrives. The zap starts the moment the line becomes a pot, and the frame loop runs at 60 fps while it plays.
 
 ## 29 Nov 2026 (night): a Perfect strike's wider pockets never take the cue ball, from 1 Dec

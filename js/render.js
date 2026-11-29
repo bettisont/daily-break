@@ -891,7 +891,7 @@ const GUIDE_BUDGET = 3;
 // pace as a Perfect strike (phase 2). The pocket lights once all of that holds, a few frames after the aim settles.
 // (Also checking the aim 0.1° either way was tried the same evening and dropped: a clean strike goes exactly on the
 // aim, and it rejected half of the good lines, so the line hardly lit; the run of paces already catches edge skims.)
-const ZAP_T = 0.18, ROBUST_RUN = 3, GLOW_HOLD = 0.35 * Math.PI / 180, GUIDE_FINISH = 1 * Math.PI / 180, NO_POTS = new Set();   // (GLOW_HOLD, GUIDE_FINISH: drawGuide)
+const ZAP_T = 0.11, ROBUST_RUN = 3, GLOW_HOLD = 0.35 * Math.PI / 180, GUIDE_FINISH = 1 * Math.PI / 180, NO_POTS = new Set();   // (GLOW_HOLD, GUIDE_FINISH: drawGuide)
 function stepGuide(sp, sd) {
   const res = guideSim.res, t0 = performance.now();
   if (!res) return;
@@ -981,28 +981,29 @@ function drawGuide(c, dx, dy, hit, t) {
   // On target: the object ball's line into a pocket that really pots lights up warm and bright with a soft glow, and a
   // shimmer runs along it towards the pocket. The moment it locks on, it flares (wider, brighter) and ticks.
   const lockK = clamp((t - guideLock.at) / 0.6, 0, 1), flare = guideLock.fired ? (1 - lockK) ** 2 : 0;
-  // The zap (29 Nov playtest): as a line locks on to a pot, a bright head races along it from the object ball to the
-  // pocket in ZAP_T, lighting it up behind it (the line ahead stays faint), and the pocket's burst goes off as it arrives.
+  // The zap (29 Nov playtest): as a line locks on to a pot, a laser shoots along it from the object ball to the pocket in
+  // ZAP_T, lighting it up behind it (the line ahead stays faint), and the pocket's burst goes off as it arrives.
   const zapK = pk => { const z = guideSim.zap; return z && z.pk === pk && t - z.at < ZAP_T ? clamp((t - z.at) / ZAP_T, 0, 1) : 1; };
   const zapPath = (segs, k) => {
+    // like a laser (29 Nov playtest: quicker, and not at a steady speed): it starts out slow and whips into the pocket,
+    // a white-hot core in a warm glow, with a brighter streak just behind the head and a flare at its tip
     const lens = segs.map(([ax, ay, bx, by]) => Math.hypot(bx - ax, by - ay)), total = lens.reduce((x, y) => x + y, 0) || 1;
-    let left = (1 - (1 - k) ** 2) * total, hx = segs[0][0], hy = segs[0][1];   // (eases out as it nears the pocket)
+    const reach = Math.pow(k, 2.4) * total, STREAK = 90;
+    // the path from `from` to `to` (distances along it), as one stroke
+    const part = (from, to) => { let at = 0; ctx.beginPath(); segs.forEach(([ax, ay, bx, by], n) => {
+      const L = lens[n] || 1, a0 = Math.max(from, at), a1 = Math.min(to, at + L);
+      if (a1 > a0) { ctx.moveTo(ax + (bx - ax) * (a0 - at) / L, ay + (by - ay) * (a0 - at) / L); ctx.lineTo(ax + (bx - ax) * (a1 - at) / L, ay + (by - ay) * (a1 - at) / L); }
+      at += L; }); };
+    let hx = segs[0][0], hy = segs[0][1], at = 0;
+    for (let n = 0; n < segs.length; n++) { const L = lens[n] || 1, [ax, ay, bx, by] = segs[n]; if (at + L >= reach) { const f = (reach - at) / L; hx = ax + (bx - ax) * f; hy = ay + (by - ay) * f; break; } at += L; hx = bx; hy = by; }
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    // the whole line faint, then lit up to the head
-    ctx.strokeStyle = `rgba(255,246,222,${0.35 * GUIDE_A})`; ctx.lineWidth = 2;
-    ctx.beginPath(); for (const [ax, ay, bx, by] of segs) { ctx.moveTo(ax, ay); ctx.lineTo(bx, by); } ctx.stroke();
-    ctx.shadowColor = 'rgba(255,210,120,1)'; ctx.shadowBlur = 18 * view.s * view.dpr;
-    ctx.strokeStyle = 'rgba(255,246,222,.95)'; ctx.lineWidth = 3.5; ctx.beginPath();
-    segs.forEach(([ax, ay, bx, by], n) => {
-      if (left <= 0) return;
-      const f = Math.min(1, left / (lens[n] || 1)); left -= lens[n];
-      hx = ax + (bx - ax) * f; hy = ay + (by - ay) * f;
-      ctx.moveTo(ax, ay); ctx.lineTo(hx, hy);
-    });
-    ctx.stroke();
-    // the head: a hot white spark
-    ctx.shadowBlur = 26 * view.s * view.dpr; ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.arc(hx, hy, 5, 0, TAU); ctx.fill();
+    ctx.strokeStyle = `rgba(255,246,222,${0.3 * GUIDE_A})`; ctx.lineWidth = 2; part(0, total); ctx.stroke();   // the path ahead, faint
+    ctx.shadowColor = 'rgba(255,200,110,1)'; ctx.shadowBlur = 16 * view.s * view.dpr;
+    ctx.strokeStyle = 'rgba(255,214,150,.9)'; ctx.lineWidth = 4; part(0, reach); ctx.stroke();   // the beam's glow
+    ctx.shadowBlur = 0; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; part(0, reach); ctx.stroke();   // its white-hot core
+    ctx.shadowColor = 'rgba(255,240,210,1)'; ctx.shadowBlur = 22 * view.s * view.dpr; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 5;
+    part(Math.max(0, reach - STREAK), reach); ctx.stroke();   // the streak just behind the head
+    ctx.shadowBlur = 30 * view.s * view.dpr; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(hx, hy, 6, 0, TAU); ctx.fill();   // the tip
     ctx.restore();
   };
   const onTargetPath = segs => {
