@@ -759,7 +759,9 @@ const rollingWalls = (t, b) => (b.wallPts || []).filter(([x, y]) => { const i = 
 // The ring lights for pots the lines show: the cue ball straight to its first ball (GUIDE_KICK cushions), and the
 // potted ball off at most GUIDE_CUSH cushions.
 const GUIDE_A = 0.55;   // how strong the guide's lines are (1 was the old, bolder look)
-const GUIDE_KICK = 0, GUIDE_CUSH = 1, GUIDE_PACES = [0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95];
+// (GUIDE_CUSH 2 since 29 Nov playtest: a long bank off two cushions into the golden pocket went in and never lit; the
+// line now draws up to two bounce legs and lights pots off up to two cushions)
+const GUIDE_KICK = 0, GUIDE_CUSH = 2, GUIDE_PACES = [0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95];
 // The pockets the guide would light for one shot on table t (a perfect strike at pace pw with this spin): only
 // pots of the ball the line follows (the first ball the cue ball meets), with the cue ball straight to it and the
 // potted ball off at most GUIDE_CUSH cushions, and no scratch. startUnpotted uses it (guidePots); it's the same
@@ -818,6 +820,9 @@ function guideCandidates(c, dx, dy, hit) {
     if (!h.ball || !isFinite(h.t)) return out;
     const gx = sx + dx * h.t, gy = sy + dy * h.t, b = h.ball, segs = [];
     const end = guidePath(b.x, b.y, (b.x - gx) / (2 * R), (b.y - gy) / (2 * R), b, segs);
+    // (and the path as an unlit line draws it, bouncing off cushions near pockets too, so a bank that comes off the
+    // cushion beside a pocket and on into another is checked: 29 Nov playtest, a two-cushion bank never lit)
+    guidePath(b.x, b.y, (b.x - gx) / (2 * R), (b.y - gy) / (2 * R), b, segs, false);
     if (end != null) { out.add(end); out.ends = end; }
     table.pk.forEach((p, i) => {
       if (!table.openPocket(i)) return;
@@ -1010,13 +1015,13 @@ function drawGuide(c, dx, dy, hit, t) {
     // approaches to a corner, and those pots stayed dark: 23 Nov review)
     const jp = [...guideSim.potsInto].find(i => jawOf(table, i, x, y));
     if (jp != null) return jp;
-    // a full line to the first thing it meets; off a cushion (or bumper) it carries on for one more leg, then stops
-    if (leg > 0 || h.ball || h.tunnel != null) return null;
+    // a full line to the first thing it meets; off a cushion (or bumper) it carries on, up to GUIDE_CUSH legs, then stops
+    if (leg >= GUIDE_CUSH || h.ball || h.tunnel != null) return null;   // (up to GUIDE_CUSH bounce legs)
     let nx = h.nx, ny = h.ny;
     if (h.bumper) { const d = Math.hypot(x - h.bumper.x, y - h.bumper.y) || 1; nx = (x - h.bumper.x) / d; ny = (y - h.bumper.y) / d; }
-    // (no leg off a bar; nor off a pocket's jaws on a line that could go in, but an unlit line (toPk false) shows the ball
-    // coming back off the cushion beside the pocket, like any other miss: 29 Nov playtest)
-    if (nx == null || (toPk && table.pk.some(p => Math.hypot(p.x - x, p.y - y) < p.cap + R * 2.5))) return null;
+    // (no leg off a bar. Off the cushion beside a pocket it bounces like anywhere else, since 29 Nov: it used to stop
+    // there, so a bank off that cushion and on into another pocket was never drawn or lit)
+    if (nx == null) return null;
     // off the cushion as the physics does it: the speed into it drops to e of itself, the speed along it is kept;
     // off a bumper or the cat, the way a simulation at your pace says it goes (bumperBounce)
     const k = ux * nx + uy * ny, e = h.bumper ? (h.bumper.cat ? CAT_E : BUMPER_E) : CUSHION_E;
@@ -1026,7 +1031,7 @@ function drawGuide(c, dx, dy, hit, t) {
     const rl = Math.hypot(rx, ry) || 1;
     return objPath(x + nx * 0.5, y + ny * 0.5, rx / rl, ry / rl, skip, 0, depth, leg + 1, segs, toPk);
   };
-  guidePath = (px, py, ux, uy, skip, segs) => objPath(px, py, ux, uy, skip, 0, 0, 0, segs);
+  guidePath = (px, py, ux, uy, skip, segs, toPk = true) => objPath(px, py, ux, uy, skip, 0, 0, 0, segs, toPk);
   const objLine = (px, py, ux, uy, skip, from) => {
     const segs = [], end = objPath(px, py, ux, uy, skip, from, 0, 0, segs);
     // until this aim's own answer is in, go by the answer for the nearest aim checked (within GLOW_HOLD)
@@ -1054,7 +1059,7 @@ function drawGuide(c, dx, dy, hit, t) {
         ctx.restore();
       }
     }
-    for (const [ax, ay, bx, by, leg, fade] of miss) { const a = leg ? 0.65 : 0.9; solid(ax, ay, bx, by, a, fade ? 0 : a); }
+    for (const [ax, ay, bx, by, leg, fade] of miss) { const a = [0.9, 0.65, 0.45][Math.min(leg, 2)]; solid(ax, ay, bx, by, a, fade ? 0 : a); }
     if (g > 0.01) ctx.restore();
   };
   // after the lines: ring the pocket the lit line goes into, and flare when the aim first lands on a pot (at most

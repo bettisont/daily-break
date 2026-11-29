@@ -6,6 +6,13 @@ history under the commit named).
 
 ## 29 Nov 2026 (late): the lit line comes on smoothly, while you aim
 
+- **Two-cushion banks light up** (playtest: a long bank off two cushions into the golden pocket went in and never lit).
+  `GUIDE_CUSH` 1 -> 2: the line draws up to two bounce legs (the second fainter) and lights pots off up to two
+  cushions, with the same reliability rule. Two things had also stopped such banks: the line never bounced off the
+  cushion beside a pocket (so a bank off it was never drawn or checked), and the guide only checked pockets the line it
+  drew ended in. Both fixed. Re-measured on 27-29 Nov courses: 54 aims light (was 42), and 540 of 540 clean strikes
+  inside the pace range found pot; the guide test covers 229 lit aims (was 193).
+
 - **An unlit line is drawn like any other miss** (playtest: it stopped halfway to the pocket and faded, unlike every
   other line that misses). It used to end short of a pocket it pointed into but didn't pot; now only a lit line runs
   into a pocket (`objPath`'s `toPk`), and an unlit one runs on to the jaw or cushion the ball really meets, with the
