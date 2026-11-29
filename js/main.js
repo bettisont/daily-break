@@ -153,7 +153,7 @@ function frame(now) {
     const d = hs.points - shownPts;
     shownPts = Math.abs(d) < 3 ? hs.points : shownPts + Math.ceil(Math.abs(d) * Math.min(1, dt * 8)) * Math.sign(d);
     const el = document.getElementById('ptsVal');
-    if (el) el.textContent = shownPts.toLocaleString();
+    if (el) { el.textContent = shownPts.toLocaleString(); fitPts(); }
     if (Math.abs(d) > 2 && audio && audio.currentTime - lastTick > 0.05) { lastTick = audio.currentTime; tone(1500 + Math.random() * 200, 0.012, 0.012, 'sine', 1, 0, 0); }
   }
   // the replay plays the recorded shot at about half speed, then the shot is scored as usual

@@ -4,6 +4,13 @@ Newest first. One entry per dated change: what changed, why, and the key numbers
 `HANDOFF.md`; this is the history, including things that were tried and taken out (most are still in the git
 history under the commit named).
 
+## 29 Nov 2026 (later still): the Points chip keeps its size
+
+- **Points chip** (playtest: five-figure totals squashed up against the label, and from six figures the chip pushed
+  the clock into the title; on a small phone the title was cut off even at 0): a small POINTS label over the number,
+  like the info row, in a chip of a set width (`#ptsChip`), and the number shrinks to fit if it ever runs long
+  (`fitPts`). On screens up to 370 px the title goes on two lines. Checked from 0 to 1,234,567 on 390 and 320 px.
+
 ## 29 Nov 2026 (night): more for the multiplier to multiply, from today
 
 - **New flat points, all multiplied** (playtest: the multiplier scaled well but the points it applies to didn't),

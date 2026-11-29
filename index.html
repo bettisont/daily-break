@@ -262,6 +262,15 @@
   body.trial #card9 .clock{border-color:var(--cyan)} body.trial #card9 .clock b{color:var(--cyan)}
   body.trial #card9 .clock.urgent{background:#3a0f22;border-color:var(--pink);animation:none} body.trial #card9 .clock.urgent b{color:var(--pink)}
   body.trial #ptsVal{color:var(--amber)} body.trial #card9 .c i{color:var(--muted)}
+  /* the timed run's Points chip (29 Nov playtest: with five figures and more it grew, squashing up against its label and
+     pushing the clock into the title): a small POINTS label over the number, like the info row, in a chip of a set
+     width; the number shrinks to fit if it ever runs long (fitPts) */
+  body.trial #ptsChip{flex:0 1 128px;min-width:0;display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:4px;row-gap:0;padding:2px 8px 3px;text-align:left;line-height:1.05}
+  body.trial #ptsChip .lab{grid-row:1;grid-column:1;display:block;font-size:8.5px;letter-spacing:.14em;text-transform:uppercase}
+  body.trial #ptsChip i{grid-row:1;grid-column:2;font-size:10px;line-height:1}
+  body.trial #ptsChip #ptsVal{grid-row:2;grid-column:1 / -1;min-width:0;text-align:left;white-space:nowrap;font-size:15px}
+  /* small phones: the title on two lines, so the header fits */
+  @media (max-width:370px){ body.trial h1{width:min-content;white-space:normal;font-size:13px;line-height:.95} body.trial #ptsChip .lab{display:block} }
   body.trial .round{background:var(--panel);border:2px solid var(--line);color:var(--ink);box-shadow:2px 2px 0 #05040c}
   body.trial #clockBar{background:var(--line)} body.trial #clockBar i{background:var(--cyan)} body.trial #clockBar.urgent i{background:var(--pink)}
   body.trial #info{border-bottom:2px solid var(--line)} body.trial #info > div{color:var(--muted)} body.trial #info > div + div{border-left:2px solid var(--line)}
