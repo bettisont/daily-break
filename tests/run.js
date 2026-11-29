@@ -222,10 +222,17 @@ const tests = {
           for (let n = 0; n < 9000 && t.moving(); n++) t.step();
         }
       }
+      // and the guide never shows a kiss warning with the rule on (it looked for the balls overlapping, 29 Nov)
+      out.kissWarnings = 0;
+      for (let hi = 0; hi < HOLES; hi++) { startHole(hi); phase = 'aim';
+        for (const sp of [0.6, -0.6]) { aim.spin = sp; for (const l of allLines(table).filter(l => !l.blocked).slice(0, 4)) for (let d = -1; d <= 1; d += 0.5) {
+          aim.angle = l.angle + d * Math.PI / 180; guideSim.key = `ghost-${hi}-${sp}-${l.angle}-${d}`; guideSim.kiss = null;
+          const b = trace(table, table.cue.x, table.cue.y, Math.cos(aim.angle), Math.sin(aim.angle)).ball; if (b && kissAt(b)) out.kissWarnings++; } } }
       return out;
     });
     if (p.errors.length) throw new Error('page errors: ' + p.errors.join(' | '));
     if (!r.ghostOn) throw new Error("the practice course's table doesn't have the rule on");
+    if (r.kissWarnings) throw new Error(`${r.kissWarnings} kiss warning(s) shown with the rule on: there are no kisses to warn about`);
     if (!r.off.kiss) throw new Error('no kisses even with the rule off: the check is not exercising anything');
     if (r.on.kiss) throw new Error(`${r.on.kiss} kiss(es) with the rule on: the cue ball touched its first ball again`);
     if (!r.on.other) throw new Error("the cue ball never hit a second ball with the rule on: it should still hit other balls");

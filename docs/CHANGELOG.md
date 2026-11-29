@@ -61,6 +61,9 @@ history under the commit named).
   in `startHole`, and course generation's tables never have it, so no course changes (layouts snapshot unchanged). The
   aim guide simulates the same rule (cloneTable keeps it), so kisses stop darkening lit lines. Switched on from 1 Dec,
   not 30 Nov: some time zones were already on 30 Nov when it was built. New test `ghost`.
+- The kiss warning (the cue ball's path back into its ball, with a red cross) no longer shows with the rule on
+  (playtest): it looked for the two balls overlapping, which the cue ball passing through its ball now does. Checked
+  in the `ghost` test.
 
 ## 29 Nov 2026 (evening): a lit line means a clean strike pots it
 

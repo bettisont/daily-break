@@ -839,6 +839,9 @@ let guidePath = null;   // (set by drawGuide: its objPath, for guideCandidates)
 // object ball, and nothing showed it while aiming). One sim at your pace (0.05 steps) follows the cue ball after it
 // first hits the ball: if it meets that ball again, its path up to there comes back, with the point where they meet.
 function kissAt(ball) {
+  // (from RULES.GHOST_FIRST_FROM the cue ball passes through its first ball, so there's no kiss to show: 29 Nov playtest,
+  // the warning still came up because it looked for the two balls overlapping, which passing through now does)
+  if (table.ghost) return null;
   const pw = Math.max(0.05, Math.round((hold ? power : (lastPower || 0.4)) * 20) / 20), k = `${guideSim.key}:${pw}`;
   if (guideSim.kiss?.k === k) return guideSim.kiss.v;
   const bi = table.balls.indexOf(ball);
