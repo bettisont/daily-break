@@ -4,6 +4,20 @@ Newest first. One entry per dated change: what changed, why, and the key numbers
 `HANDOFF.md`; this is the history, including things that were tried and taken out (most are still in the git
 history under the commit named).
 
+## 29 Nov 2026 (evening): an ambience that builds with the levels, a lift on every level-up, mult callouts of their own
+
+- **Ambience** (playtest: the visuals should get more exciting with each level): `drawAmbience` (render.js), between the
+  room and the table, from level 2: the room lights up round the table in the level's colour, the table's rim gets a
+  halo, and from level 4 slow beams sweep the room. It throbs softly on the music's kick (`beatPulse`; breathes slowly
+  with the music off), dims in a lift's silence, and follows the multiplier the music plays to, so a level-up lights
+  the room with the drop. Grows and fades smoothly; nothing flashes. Timed run only.
+- **The music lifts on every level-up** (was only x3 / x6 / x10; the levels go on every +4): `musicLift` checks
+  `multLevel`. The new layers still stop at x10.
+- **Mult callouts look different from the points words** (playtest): `multCallout` shoots out of the Mult meter and
+  lands upright under the tally (the points words tilt), in the level's colour with a glow, with a "LEVEL 3 · ×6.2"
+  tag. Names by level: MULT SPREE!, MULT FRENZY!, MULT MANIA!, then MULT MAYHEM! (x14), OVERDRIVE! (x18),
+  UNSTOPPABLE! beyond.
+
 ## 29 Nov 2026 (later): milestones brought down to x3 / x6 / x10
 
 - **Slam-in words always fit the screen** (playtest: MULT FRENZY! ran off a phone's edges): `slamWord` shrinks a word

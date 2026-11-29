@@ -871,10 +871,11 @@ function showTally([baseLabel, base, baseWhy], items, muls, gain, multFrom = met
       box.appendChild(chip);
       buzz(12);
     });
-    // Past x3, x6 or x10 the music lifts as the new multiplier lands (28 Nov playtest: in sync with it): the lift is
-    // booked now, on the beat nearest the landing, and the landing waits for that beat if it's a little later
+    // A level-up (multLevel: x3, x6, x10, then every +4) lifts the music as the new multiplier lands (28 Nov playtest: in
+    // sync with it): the lift is booked now, on the beat nearest the landing, and the landing waits for that beat if
+    // it's a little later
     let late = 0;
-    const call = label === 'Mult' ? MULT_CALLS.find(([L]) => multFrom < L && m >= L) : null;
+    const lv = multLevel(m).lv, call = label === 'Mult' && lv > multLevel(multFrom).lv ? lv : 0;
     if (call) { const d = musicLift(multFrom, m, (t + 760) * TALLY_PACE / 1000); if (d > 0) late = d * 1000 / TALLY_PACE; }
     at(t + 250 + late, () => spinTo(n, from, to, 480 * TALLY_PACE));
     at(t + 760 + late, () => {
@@ -882,7 +883,7 @@ function showTally([baseLabel, base, baseWhy], items, muls, gain, multFrom = met
       pop('win');
       if (label === 'Mult') {
         box.classList.add('hot'); musicFollow(m);
-        if (call) slamWord(call[1], call[2], box);   // MULT SPREE! (a NICE / HUGE / INSANE for the points follows it)
+        if (call) multCallout(call, m);   // MULT SPREE! (a NICE / HUGE / INSANE for the points follows it)
         bigMoment(m, gain, box, call ? 700 : 0);
       }
       sfx.ding(m);
@@ -915,10 +916,29 @@ function showTally([baseLabel, base, baseWhy], items, muls, gain, multFrom = met
 // shakes; and a big shot gets a word slammed in under the tally: NICE from
 // 1,000 points, HUGE from 2,500, INSANE from 6,000. Short and out of the way: gone in about a second.
 const BIG_WORDS = [[6000, 'INSANE', 3], [2500, 'HUGE', 2], [1000, 'NICE', 1]];
-// Multiplier milestones (28 Nov playtest, like ROCKET! and CATAPULT!): climbing past x3, x6 or x10 (x5 / x8 / x12 until
-// 29 Nov) slams one in as the
-// new multiplier lands, with the music's lift (audio.js ARC_LIFTS, the same three). The highest one passed is said.
-const MULT_CALLS = [[10, 'MULT MANIA!', 3], [6, 'MULT FRENZY!', 3], [3, 'MULT SPREE!', 2]];
+// Multiplier level-ups (28 Nov playtest, like ROCKET! and CATAPULT!; every level since 29 Nov): a callout as the new
+// multiplier lands, with the music's lift. Its own look, so it doesn't read as a points word (29 Nov playtest): it
+// shoots out of the Mult meter down to under the tally, upright (the points words tilt), in the level's colour
+// with a glow, and a "LEVEL 3 · ×6" tag under it.
+const MULT_WORDS = ['', '', 'MULT SPREE!', 'MULT FRENZY!', 'MULT MANIA!', 'MULT MAYHEM!', 'OVERDRIVE!'];
+const multWord = lv => MULT_WORDS[lv] || 'UNSTOPPABLE!';
+function multCallout(lv, m) {
+  const el = document.createElement('div'), cr = canvas.getBoundingClientRect(), box = document.querySelector('#tally .tn'), r = box?.getBoundingClientRect();
+  const from = ($('smX') || $('iLie'))?.getBoundingClientRect();
+  el.className = 'multword'; el.style.setProperty('--c', levelRgb(lv));
+  el.innerHTML = `<b>${multWord(lv)}</b><small>LEVEL ${lv} · ${fmtMult(m)}</small>`;
+  const x = r ? r.left + r.width / 2 : cr.left + cr.width / 2, y = r ? r.bottom + 50 : cr.top + cr.height * 0.4;
+  el.style.left = `${x}px`; el.style.top = `${y}px`;
+  document.body.appendChild(el);
+  // (always on screen, as slamWord)
+  const vw = document.documentElement.clientWidth || innerWidth, room = vw - 24, w = el.offsetWidth * 1.15, word = el.querySelector('b');
+  if (w > room) word.style.fontSize = `${parseFloat(getComputedStyle(word).fontSize) * room / w}px`;
+  const half = el.offsetWidth * 1.15 / 2, cx = clamp(x, 12 + half, Math.max(12 + half, vw - 12 - half));
+  el.style.left = `${cx}px`;
+  if (from) { el.style.setProperty('--dx', `${from.left + from.width / 2 - cx}px`); el.style.setProperty('--dy', `${from.top + from.height / 2 - y}px`); }
+  buzz([20, 30, 20, 30, 40]);
+  setTimeout(() => el.remove(), 1500);
+}
 function bigMoment(m, gain, box, wait = 0) {
   if (m >= 3) fx.shake = Math.max(fx.shake, Math.min(9, 2 + m * 1.2));   // (the white flash with it went: 23 Nov playtest)
   const big = BIG_WORDS.find(([at]) => gain >= at);

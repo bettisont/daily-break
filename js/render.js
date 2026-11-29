@@ -1285,6 +1285,55 @@ function sceneryReady() {
   if (scenery.hole !== hole) { paintLayer(scenery.table, drawTableBase); scenery.hole = hole; }
 }
 
+// The room's ambience (29 Nov playtest: it should get more exciting with each multiplier level). Drawn between the room
+// and the table, in the timed run, from level 2 (x3), in the level's colour (multLevel, levelRgb): the room around
+// the table lights up, the table's rim gets a halo, and from level 4 (x10) slow beams of light sweep the room. It
+// all throbs softly on the music's kick (or breathes slowly with the music off), dims in a lift's silence, and grows
+// and fades smoothly (AMB.k) rather than switching. Nothing flashes.
+const AMB = { k: 0, lv: 1 };
+function beatPulse(t) {
+  if (audio && audio.state === 'running' && musicOn && !muted && ARC.next && round?.trick) {
+    if (ARC.lift && ARC.abs >= ARC.lift.from) return 0;   // (the lift's beat of silence)
+    const s16 = 15 / arcBpm(1 + 4 * multHeat(ARC.follow ?? hs?.mult ?? 1)), at = ARC.abs - (ARC.next - audio.currentTime) / s16;
+    const ph = ((at / 4) % 1 + 1) % 1;
+    return (1 - ph) ** 3;   // up on each beat, dying away before the next
+  }
+  return 0.35 + 0.35 * Math.sin(t * 2.2);
+}
+function drawAmbience(t, dt, x0, y0, x1, y1) {
+  // (on the multiplier the music plays to: a level-up lights the room as the tally lands it, with the music's drop)
+  const L = round?.trick ? multLevel(ARC.follow ?? meterShown) : null, want = L && L.lv >= 2 ? Math.min(1.15, (L.lv - 1) / 3) : 0;
+  AMB.k += (want - AMB.k) * Math.min(1, dt * 1.5);
+  if (L && L.lv >= 2) AMB.lv = L.lv;
+  const k = AMB.k;
+  if (k < 0.01) return;
+  const rgb = levelRgb(AMB.lv), p = beatPulse(t), sh = hole.shape;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  // the room lights up round the table
+  const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 1.1);
+  g.addColorStop(0, `rgba(${rgb},${(0.1 + 0.12 * k) * (0.8 + 0.25 * p)})`); g.addColorStop(1, `rgba(${rgb},0)`);
+  ctx.fillStyle = g; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  // slow beams sweeping the room from level 4
+  if (AMB.lv >= 4) {
+    const a = Math.min(1, k) * 0.07 * (0.8 + 0.3 * p);
+    for (const [ox, oy, ph] of [[-RAIL - 260, -RAIL - 200, 0], [W + RAIL + 260, -RAIL - 200, 2.1], [W / 2, H + RAIL + 320, 4.2]]) {
+      const ang = Math.atan2(H / 2 - oy, W / 2 - ox) + Math.sin(t * 0.35 + ph) * 0.45, len = H * 2, wid = 0.13;
+      const bg = ctx.createLinearGradient(ox, oy, ox + Math.cos(ang) * len, oy + Math.sin(ang) * len);
+      bg.addColorStop(0, `rgba(${rgb},${a})`); bg.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.moveTo(ox, oy);
+      ctx.lineTo(ox + Math.cos(ang - wid) * len, oy + Math.sin(ang - wid) * len); ctx.lineTo(ox + Math.cos(ang + wid) * len, oy + Math.sin(ang + wid) * len);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  // a halo round the table's rim (the table, drawn next, covers all but the glow outside it)
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.shadowColor = `rgba(${rgb},${Math.min(1, 0.55 * k + 0.25 * p * k)})`; ctx.shadowBlur = (16 + 26 * Math.min(1, k)) * view.s * view.dpr * 2.2;
+  ctx.fillStyle = `rgba(${rgb},${0.5 * Math.min(1, k)})`;
+  ctx.beginPath();
+  if (sh) { polyPath(sh.outer); ctx.lineJoin = 'round'; ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = RAIL * 2; ctx.stroke(); ctx.fill(); }
+  else { ctx.roundRect(-RAIL, -RAIL, W + 2 * RAIL, H + 2 * RAIL, 26); ctx.fill(); }
+  ctx.restore();
+}
 function draw(t, dt) {
   const { s, dpr, cw, ch, ox, oy } = view;
   fx.shake = Math.max(0, fx.shake - dt * 25);
@@ -1299,6 +1348,7 @@ function draw(t, dt) {
     world();
     if (night()) drawCatEyes();
     else { drawWindowLight(t); drawRecordTop(dt); drawCat(t); }
+    drawAmbience(t, dt, x0, y0, x1, y1);
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(scenery.table, bx, by);
     world();
     drawTableLive(t, dt);
@@ -1312,6 +1362,7 @@ function draw(t, dt) {
     drawChair();
     drawRecord(dt);
     if (night()) { drawCatBody(DECOR.cat.x, DECOR.cat.y, -0.3, 1, 0, false); drawNightRoom(); drawCatEyes(); } else drawCat(t);
+    drawAmbience(t, dt, x0, y0, x1, y1);
     drawTable(t, dt);
   }
   drawTableCat(t, dt);

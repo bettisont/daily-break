@@ -111,15 +111,16 @@ function playChord() {
 // - the pad and bass duck under every kick (sidechain pump), and a reverse-cymbal swell leads into every fourth bar;
 // - the music follows the multiplier as the shot's tally shows it (musicFollow: the old value until the tally applies
 //   the new one), not the moment the shot is scored, a second or two earlier;
-// - the lift (28 Nov playtest: a high multiplier should feel better to be on): climbing past x3, x6 or x10
-//   (ARC_LIFTS), the tally books it (musicLift) for the moment its new multiplier lands, moved to the nearest beat:
+// - the lift (28 Nov playtest: a high multiplier should feel better to be on): every multiplier level-up (multLevel:
+//   x3, x6, x10, then every +4; since 29 Nov every one, not just the first three), the tally books it (musicLift) for the moment its new multiplier lands, moved to the nearest beat:
 //   the music cuts out for the beat before, with a riser over the silence, and slams back on that beat with a crash, a
 //   boom and the filter thrown open, bringing in a layer that only plays from there: x3 a sparkle an octave over the
 //   arpeggio, x6 the lead doubled an octave up, x10 off-beat chord stabs. The tally lands with it, with a callout.
-//   Each climb past a milestone lifts again; a drop or a cut-short tally calls it off.
+//   (The layers stop at x10; later level-ups still lift.) Each climb past a level lifts again; a drop or a cut-short
+//   tally calls it off.
 // ARC_SONG: eight 4-bar sections (64 s) over three progressions; the arpeggio's shape changes each section.
 const ARC = { next: 0, step: 0, timer: null, mult: 1, cut: 0, dropTo: -1, abs: 0, follow: null, lift: null }, ARC_AHEAD = 0.15;
-const ARC_LIFTS = [3, 6, 10], ARC_BUS = 0.55;   // (the multiplier levels' milestones, multLevel: x5 / x8 / x12 until 29 Nov)
+const ARC_BUS = 0.55;
 const arcBpm = m => 112 + (m - 1) * 6;
 const mtof = n => 440 * Math.pow(2, (n - 69) / 12);
 // chords as MIDI notes (low to high), one per bar
@@ -239,7 +240,7 @@ function musicFollow(m) { if (m == null && ARC.lift) arcLiftOff(); ARC.follow = 
 // with the beat before it silent. Returns how many seconds later (+) or earlier (-) than asked it will land, for the
 // tally to land with it; null when there's no lift (no milestone, or no music playing).
 function musicLift(from, to, inSec) {
-  if (!ARC_LIFTS.some(L => from < L && to >= L) || !arcadeBus || !audio || audio.state !== 'running' || !ARC.next || !round?.trick || !musicOn || muted) return null;
+  if (multLevel(to).lv <= multLevel(from).lv || !arcadeBus || !audio || audio.state !== 'running' || !ARC.next || !round?.trick || !musicOn || muted) return null;
   const s16 = 15 / arcBpm(1 + 4 * multHeat(ARC.follow ?? from)), want = audio.currentTime + inSec;
   let k = Math.round((want - ARC.next) / s16);   // steps from the next one to schedule
   const onBeat = k - (ARC.step + k) % 4, up = onBeat + 4;
