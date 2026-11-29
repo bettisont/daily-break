@@ -723,7 +723,7 @@ function tag(x, y, text, bg, fg, size = 11, below = false) {
 let tunAimWant = false, tunAimFrom = 0;
 function drawAim(t) {
   tunAimWant = false;
-  if (phase !== 'aim' && !(phase === 'strike' && strike.t < 0)) { guideLock.on = false; guideSim.glow = 0; guideSim.recent = []; return; }
+  if (phase !== 'aim' && !(phase === 'strike' && strike.t < 0)) { guideLock.on = false; guideSim.glow = 0; guideSim.recent = []; guideSim.zap = null; return; }
   const c = table.cue, dx = Math.cos(aim.angle), dy = Math.sin(aim.angle);
   const fb = table.balls[aim.bi];
   drawSpinPaths();
@@ -888,7 +888,7 @@ const GUIDE_BUDGET = 3;
 // pace as a Perfect strike (phase 2). The pocket lights once all of that holds, a few frames after the aim settles.
 // (Also checking the aim 0.1° either way was tried the same evening and dropped: a clean strike goes exactly on the
 // aim, and it rejected half of the good lines, so the line hardly lit; the run of paces already catches edge skims.)
-const ROBUST_RUN = 3, GLOW_HOLD = 0.35 * Math.PI / 180, GUIDE_FINISH = 1 * Math.PI / 180, NO_POTS = new Set();   // (GLOW_HOLD, GUIDE_FINISH: drawGuide)
+const ZAP_T = 0.18, ROBUST_RUN = 3, GLOW_HOLD = 0.35 * Math.PI / 180, GUIDE_FINISH = 1 * Math.PI / 180, NO_POTS = new Set();   // (GLOW_HOLD, GUIDE_FINISH: drawGuide)
 function stepGuide(sp, sd) {
   const res = guideSim.res, t0 = performance.now();
   if (!res) return;
@@ -978,7 +978,33 @@ function drawGuide(c, dx, dy, hit, t) {
   // On target: the object ball's line into a pocket that really pots lights up warm and bright with a soft glow, and a
   // shimmer runs along it towards the pocket. The moment it locks on, it flares (wider, brighter) and ticks.
   const lockK = clamp((t - guideLock.at) / 0.6, 0, 1), flare = guideLock.fired ? (1 - lockK) ** 2 : 0;
+  // The zap (29 Nov playtest): as a line locks on to a pot, a bright head races along it from the object ball to the
+  // pocket in ZAP_T, lighting it up behind it (the line ahead stays faint), and the pocket's burst goes off as it arrives.
+  const zapK = pk => { const z = guideSim.zap; return z && z.pk === pk && t - z.at < ZAP_T ? clamp((t - z.at) / ZAP_T, 0, 1) : 1; };
+  const zapPath = (segs, k) => {
+    const lens = segs.map(([ax, ay, bx, by]) => Math.hypot(bx - ax, by - ay)), total = lens.reduce((x, y) => x + y, 0) || 1;
+    let left = (1 - (1 - k) ** 2) * total, hx = segs[0][0], hy = segs[0][1];   // (eases out as it nears the pocket)
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    // the whole line faint, then lit up to the head
+    ctx.strokeStyle = `rgba(255,246,222,${0.35 * GUIDE_A})`; ctx.lineWidth = 2;
+    ctx.beginPath(); for (const [ax, ay, bx, by] of segs) { ctx.moveTo(ax, ay); ctx.lineTo(bx, by); } ctx.stroke();
+    ctx.shadowColor = 'rgba(255,210,120,1)'; ctx.shadowBlur = 18 * view.s * view.dpr;
+    ctx.strokeStyle = 'rgba(255,246,222,.95)'; ctx.lineWidth = 3.5; ctx.beginPath();
+    segs.forEach(([ax, ay, bx, by], n) => {
+      if (left <= 0) return;
+      const f = Math.min(1, left / (lens[n] || 1)); left -= lens[n];
+      hx = ax + (bx - ax) * f; hy = ay + (by - ay) * f;
+      ctx.moveTo(ax, ay); ctx.lineTo(hx, hy);
+    });
+    ctx.stroke();
+    // the head: a hot white spark
+    ctx.shadowBlur = 26 * view.s * view.dpr; ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(hx, hy, 5, 0, TAU); ctx.fill();
+    ctx.restore();
+  };
   const onTargetPath = segs => {
+    const zk = zapK(guideSim.glowPk);
+    if (zk < 1) { zapPath(segs, zk); return; }
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.shadowColor = 'rgba(255,210,120,1)'; ctx.shadowBlur = (14 + 22 * flare) * view.s * view.dpr;
     ctx.strokeStyle = `rgba(255,246,222,${0.9 + 0.1 * flare})`; ctx.lineWidth = 3.5 + 4 * flare;
@@ -1071,7 +1097,7 @@ function drawGuide(c, dx, dy, hit, t) {
     if (litNow) guideSim.pks = [end];
     if (litNow || held) { glowWant = 1; guideSim.glowPk = end; }
     const g = end != null && end === guideSim.glowPk ? guideSim.glow || 0 : 0;
-    if (g > 0.99) { onTargetPath(segs); return; }
+    if (g > 0.99 || (end != null && end === guideSim.glowPk && zapK(end) < 1)) { onTargetPath(segs); return; }
     if (g > 0.01) { ctx.save(); ctx.globalAlpha = g; onTargetPath(segs); ctx.restore(); ctx.save(); ctx.globalAlpha = 1 - g; }
     // Not lit: drawn like any other line that misses (29 Nov playtest: it used to stop short of the pocket and fade, unlike
     // every other miss), on to the cushion or jaw the ball really meets, and the usual one bounce leg. If it's
@@ -1099,13 +1125,16 @@ function drawGuide(c, dx, dy, hit, t) {
     guideSim.glow = gw + (glowWant - gw) * Math.min(1, gdt * (glowWant > gw ? 14 : 10));
     if (glowWant === 0 && guideSim.glow < 0.01) guideSim.glow = 0;
     const g = guideSim.glow, pk = guideSim.glowPk;
-    if (g < 0.5) guideLock.on = false;
-    else if (!guideLock.on) {
+    if (glowWant === 0 && g < 0.5) { guideLock.on = false; guideSim.zap = null; }
+    else if (glowWant === 1 && !guideLock.on) {
       guideLock.on = true;
-      if (t - guideLock.at > 1 && pk != null) {
-        guideLock.at = t; guideLock.fired = true;
-        const p = table.pk[pk], x = clamp(p.x, 0, W), y = clamp(p.y, 0, H); sparkle(x, y, '#ffe6a8', 12, 110); ring(x, y, '255,230,170', 34, 0.45, p.cap);
-      }
+      // the zap every time it locks on; the pocket's burst when it arrives, at most once a second (as before)
+      if (pk != null) guideSim.zap = { at: t, pk, burst: t - guideLock.at > 1 };
+    }
+    const z = guideSim.zap;
+    if (z && z.burst && t - z.at >= ZAP_T) {
+      z.burst = false; guideLock.at = t; guideLock.fired = true;
+      const p = table.pk[z.pk], x = clamp(p.x, 0, W), y = clamp(p.y, 0, H); sparkle(x, y, '#ffe6a8', 14, 130); ring(x, y, '255,230,170', 38, 0.45, p.cap);
     }
     if (g > 0.01 && pk != null) { ctx.save(); ctx.globalAlpha = g; ringPocket(pk); ctx.restore(); }
   };

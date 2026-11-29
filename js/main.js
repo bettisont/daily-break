@@ -26,7 +26,8 @@ function busy(now) {
 // itself) holds nothing up. Par keeps the old pacing.
 function trialFps(now) {
   if (phase === 'moving' || phase === 'strike' || hold || zoom || cine || lip || banner || Math.abs(cam.k - 1) > 2e-4 || fx.shake > 0.05
-    || fx.particles.length || fx.rings.length || fx.sinks.length || fx.flashes.length || trayFly.length) return 60;
+    || fx.particles.length || fx.rings.length || fx.sinks.length || fx.flashes.length || trayFly.length
+    || (guideSim.zap && now / 1000 - guideSim.zap.at < 0.4)) return 60;   // (the lit line's zap: render.js)
   if (busy(now)) return 40;
   return $('overlay').classList.contains('show') ? 15 : 30;
 }

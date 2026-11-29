@@ -4,6 +4,13 @@ Newest first. One entry per dated change: what changed, why, and the key numbers
 `HANDOFF.md`; this is the history, including things that were tried and taken out (most are still in the git
 history under the commit named).
 
+## 29 Nov 2026 (night): the lit line zaps on
+
+- **The zap** (playtest): as a line locks on to a pot, a bright head races along it from the object ball to the pocket
+  in `ZAP_T` 0.18 s (easing out as it arrives), lighting the line up behind it, bounces included, with the line ahead
+  faint; then the steady glow and shimmer. The pocket's burst (still at most once a second) now goes off when the zap
+  arrives. The zap starts the moment the line becomes a pot, and the frame loop runs at 60 fps while it plays.
+
 ## 29 Nov 2026 (night): a Perfect strike's wider pockets never take the cue ball, from 1 Dec
 
 - **The cue ball keeps the ordinary pockets on a Perfect strike** (playtest: "the white ball went in" on a shot the line
