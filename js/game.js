@@ -931,6 +931,12 @@ function slamWord(word, lvl, box = document.querySelector('#tally .tn')) {
   el.className = `bigword l${lvl}`; el.textContent = word;
   el.style.left = `${r ? r.left + r.width / 2 : cr.left + cr.width / 2}px`; el.style.top = `${r ? r.bottom + 46 : cr.top + cr.height * 0.55}px`;   // (no anchor: below the tally, which is in the top quarter)
   document.body.appendChild(el);
+  // always on screen (29 Nov playtest: MULT FRENZY! ran off a phone's edges): shrink a word wider than the screen, with
+  // room for its slight swell (scale 1.08) and tilt, and keep it centred within the screen
+  const vw = document.documentElement.clientWidth || innerWidth, room = vw - 24, w = el.offsetWidth * 1.1;
+  if (w > room) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * room / w}px`;
+  const half = el.offsetWidth * 1.1 / 2;
+  el.style.left = `${clamp(parseFloat(el.style.left), 12 + half, Math.max(12 + half, vw - 12 - half))}px`;
   setTimeout(() => { sfx.slam(lvl); buzz(lvl >= 2 ? [25, 30, 40] : 20); }, 40);
   setTimeout(() => el.remove(), 1100);
 }

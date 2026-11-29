@@ -6,6 +6,10 @@ history under the commit named).
 
 ## 29 Nov 2026 (later): milestones brought down to x3 / x6 / x10
 
+- **Slam-in words always fit the screen** (playtest: MULT FRENZY! ran off a phone's edges): `slamWord` shrinks a word
+  wider than the screen (with room for its swell and tilt) and keeps it centred within it. Checked on 320 px and 390 px
+  screens; words that already fit (INSANE...) keep their size.
+
 - **Level-ups, music lifts and callouts at x3, x6 and x10** (were x5, x8, x12; then every +4: x14, x18...), so most
   runs reach one (playtest). `MULT_STEPS`, `ARC_LIFTS`, `MULT_CALLS` and the music's milestone layers moved together:
   MULT SPREE! x3, MULT FRENZY! x6, MULT MANIA! x10. The music's gradual build (tempo, filter: `multHeat`) still runs
