@@ -12,6 +12,8 @@ history under the commit named).
   cushion beside a pocket (so a bank off it was never drawn or checked), and the guide only checked pockets the line it
   drew ended in. Both fixed. Re-measured on 27-29 Nov courses: 54 aims light (was 42), and 540 of 540 clean strikes
   inside the pace range found pot; the guide test covers 229 lit aims (was 193).
+- An unlit line draws one bounce leg, as before (playtest: two bounces on every miss zig-zagged across the table and
+  looked janky); only a lit two-cushion pot draws both. The guide still searches both legs for pots.
 
 - **An unlit line is drawn like any other miss** (playtest: it stopped halfway to the pocket and faded, unlike every
   other line that misses). It used to end short of a pocket it pointed into but didn't pot; now only a lit line runs

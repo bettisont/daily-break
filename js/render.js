@@ -994,7 +994,8 @@ function drawGuide(c, dx, dy, hit, t) {
   // The object ball's path as segments [ax, ay, bx, by, leg], ending in a pocket (pk) or not. Drawn after, so a pot
   // lights the whole path up, not just its last leg.
   // (toPk false: only a pocket that really pots ends the line; otherwise it runs on to the cushion or jaw it hits)
-  const objPath = (px, py, ux, uy, skip, from, depth, leg, segs, toPk = true) => {
+  // (legs: how many bounce legs it may draw; an unlit line draws one, 29 Nov playtest: two looked janky on a miss)
+  const objPath = (px, py, ux, uy, skip, from, depth, leg, segs, toPk = true, legs = GUIDE_CUSH) => {
     const h = trace(table, px, py, ux, uy, skip);
     let pk = null;
     for (const i of guideSim.potsInto) {
@@ -1009,14 +1010,14 @@ function drawGuide(c, dx, dy, hit, t) {
     if (h.tunnel != null && depth < 1) {
       tunAimWant = true; tunAimFrom = h.tunnel;
       const o = tunExit(tunMouths(hole)[1 - h.tunnel]);
-      return objPath(o.x, o.y, ux, uy, skip, 0, depth + 1, leg, segs, toPk);
+      return objPath(o.x, o.y, ux, uy, skip, 0, depth + 1, leg, segs, toPk, legs);
     }
     // a line that stops in the jaws of a pocket the ball really drops into goes in (it ended ~3 px short on steep
     // approaches to a corner, and those pots stayed dark: 23 Nov review)
     const jp = [...guideSim.potsInto].find(i => jawOf(table, i, x, y));
     if (jp != null) return jp;
     // a full line to the first thing it meets; off a cushion (or bumper) it carries on, up to GUIDE_CUSH legs, then stops
-    if (leg >= GUIDE_CUSH || h.ball || h.tunnel != null) return null;   // (up to GUIDE_CUSH bounce legs)
+    if (leg >= legs || h.ball || h.tunnel != null) return null;   // (up to `legs` bounce legs)
     let nx = h.nx, ny = h.ny;
     if (h.bumper) { const d = Math.hypot(x - h.bumper.x, y - h.bumper.y) || 1; nx = (x - h.bumper.x) / d; ny = (y - h.bumper.y) / d; }
     // (no leg off a bar. Off the cushion beside a pocket it bounces like anywhere else, since 29 Nov: it used to stop
@@ -1029,7 +1030,7 @@ function drawGuide(c, dx, dy, hit, t) {
     const bd = h.bumper && skip ? bumperBounce(skip, h.bumper) : null;
     if (bd) [rx, ry] = bd;
     const rl = Math.hypot(rx, ry) || 1;
-    return objPath(x + nx * 0.5, y + ny * 0.5, rx / rl, ry / rl, skip, 0, depth, leg + 1, segs, toPk);
+    return objPath(x + nx * 0.5, y + ny * 0.5, rx / rl, ry / rl, skip, 0, depth, leg + 1, segs, toPk, legs);
   };
   guidePath = (px, py, ux, uy, skip, segs, toPk = true) => objPath(px, py, ux, uy, skip, 0, 0, 0, segs, toPk);
   const objLine = (px, py, ux, uy, skip, from) => {
@@ -1047,7 +1048,7 @@ function drawGuide(c, dx, dy, hit, t) {
     // Not lit: drawn like any other line that misses (29 Nov playtest: it used to stop short of the pocket and fade, unlike
     // every other miss), on to the cushion or jaw the ball really meets, and the usual one bounce leg. If it's
     // because the cue ball comes back into it (a kiss), show the cue ball's path to there and a small red cross.
-    const miss = []; objPath(px, py, ux, uy, skip, from, 0, 0, miss, false);
+    const miss = []; objPath(px, py, ux, uy, skip, from, 0, 0, miss, false, 1);
     if (end != null && segs.length && !guideSim.res?.todo.length) {
       const kz = kissAt(skip);
       if (kz && kz.pts.length > 1) {
