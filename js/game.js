@@ -931,6 +931,9 @@ function showTally([baseLabel, base, baseWhy], items, muls, gain, multFrom = met
 // shakes; and a big shot gets a word slammed in under the tally: NICE from
 // 1,000 points, HUGE from 2,500, INSANE from 6,000. Short and out of the way: gone in about a second.
 const BIG_WORDS = [[6000, 'INSANE', 3], [2500, 'HUGE', 2], [1000, 'NICE', 1]];
+// With RULES.MORE_POINTS_FROM's bonuses a shot scores about 2.5-3x as much (measured 29 Nov on 165 automated shots, the
+// same shots scored both ways), so the words move up to stay as rare: NICE was 15% of scoring shots, HUGE 3%
+const BIG_WORDS_MORE = [[15000, 'INSANE', 3], [6000, 'HUGE', 2], [3000, 'NICE', 1]];
 // Multiplier level-ups (28 Nov playtest, like ROCKET! and CATAPULT!; every level since 29 Nov): a callout as the new
 // multiplier lands, with the music's lift. Its own look, so it doesn't read as a points word (29 Nov playtest): it
 // shoots out of the Mult meter down to under the tally as a "hot rush", an italic word filled white to gold to the
@@ -956,7 +959,7 @@ function multCallout(lv) {
 }
 function bigMoment(m, gain, box, wait = 0) {
   if (m >= 3) fx.shake = Math.max(fx.shake, Math.min(9, 2 + m * 1.2));   // (the white flash with it went: 23 Nov playtest)
-  const big = BIG_WORDS.find(([at]) => gain >= at);
+  const big = (morePoints() ? BIG_WORDS_MORE : BIG_WORDS).find(([at]) => gain >= at);
   // (after a milestone's callout, so the two words don't land on top of each other)
   if (big) { if (wait) tally?.timers.push(setTimeout(() => slamWord(big[1], big[2], box.isConnected ? box : null), wait)); else slamWord(big[1], big[2], box); }
 }

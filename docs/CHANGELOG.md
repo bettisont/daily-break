@@ -13,6 +13,9 @@ history under the commit named).
   `QUICK_S` 4 s of clock time (it only runs while aiming; `aimFrom`, not the run's first shot); **multi-ball** pots
   escalate (`extraPts`: double +200, triple +600, four +1,200; was +200 a ball); **Double bank** +500 for a ball potted
   off two or more cushions (in place of a bank's 200). The multiplier's own rises are unchanged.
+- **NICE / HUGE / INSANE move up with it** (`BIG_WORDS_MORE`: 3,000 / 6,000 / 15,000, were 1,000 / 2,500 / 6,000), so
+  they stay as rare. Measured on 165 automated shots scored both ways: the bonuses make a shot 2.5-3x (median 324 ->
+  880); at the old thresholds NICE would have come up on 47% of scoring shots (15% before), HUGE on 19% (3%).
 - New test `trialplus`: the timed-run check on a practice course, where the new bonuses apply (`trial` still checks
   today's rules on today's course).
 
