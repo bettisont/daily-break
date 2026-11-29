@@ -5,7 +5,8 @@
 //            generator silently changes everyone's course, today's included. Run `npm run test:update` only when a
 //            change is meant to alter layouts, and never for today or any day already played.
 //   guide    sweeps the aim across every ball on sample days: whenever the guide lights a pocket, the ball the line
-//            follows really drops into it (at some pace the guide tries, struck both perfectly and Perfect).
+//            follows really drops into it, struck both perfectly and Perfect, and (since 29 Nov) a clean strike pots it
+//            at every pace across the range the guide found.
 //   fastsim  the guide's early-exit simulation (guidePotsAt) finds exactly the pots a full simulation does.
 //   smoke    a first visit: the intro card, "Let's play", one real shot through the pull cue, no errors.
 //   banks    on the oval (from RULES.SMOOTH_JOINS_FROM), the cue ball's first bounce off a cushion goes the way the aim
@@ -87,10 +88,19 @@ const tests = {
           for (let bi = 0; bi < table.balls.length; bi++) {
             const bb = table.balls[bi], c = table.cue, a0 = Math.atan2(bb.y - c.y, bb.x - c.x);
             for (let d = -4; d <= 4; d += 0.1) {
-              aim.angle = a0 + d * Math.PI / 180; draw(performance.now() / 1000, 0); out.frames++;
+              // (since 29 Nov a line lights only once its robustness checks finish, over a few frames: draw until done)
+              aim.angle = a0 + d * Math.PI / 180;
+              for (let k = 0; k < 80; k++) { draw(performance.now() / 1000, 0); if (!guideSim.res?.todo.length) break; }
+              draw(performance.now() / 1000, 0); out.frames++;
               if (!guideSim.pks.length) continue;
               out.lit++;
               const P = guideSim.pks[0];
+              // the guarantee (29 Nov): a clean strike exactly on the line pots it at every pace across the range found
+              const run = guideSim.paces.get(P) || [];
+              for (let pw = Math.min(...run); pw <= Math.max(...run) + 1e-9; pw += 0.05) {
+                const s = simulate(table, aim.angle, pw, aim.spin), b = s.shot.firstHit;
+                if (!(b && !s.shot.scratch && s.shot.pots.some(q => q.ball === b && q.pocket === P))) out.bad.push(`${day} hole ${hi + 1} ball ${bi} ${d.toFixed(1)}°: lit pocket ${P}, but a clean strike at pace ${pw.toFixed(2)} (in its range ${run}) doesn't pot it`);
+              }
               // (since 23 Nov the guide also tries paces in between its own, and only lights a pot that drops with a
               // perfect-aim strike AND a Perfect one: both must hold at one of those paces)
               const drops = s => { const b = s.shot.firstHit; return b && !s.shot.scratch && s.shot.pots.some(q => q.ball === b && q.pocket === P); };

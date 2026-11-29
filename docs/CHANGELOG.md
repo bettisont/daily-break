@@ -4,6 +4,18 @@ Newest first. One entry per dated change: what changed, why, and the key numbers
 `HANDOFF.md`; this is the history, including things that were tried and taken out (most are still in the git
 history under the commit named).
 
+## 29 Nov 2026 (evening): a lit line means a clean strike pots it
+
+- **The guide only lights robust pots** (playtest: a clean strike on a lit line missed outright). Measured on 27-29
+  Nov courses: 40% of lit lines had a pace where a clean strike, exactly on the line, skimmed past the pocket's edge
+  (10% of all clean strikes on lit lines), because a line lit if the ball dropped at any one pace. Now (`stepGuide`,
+  `ROBUST_RUN`, `ROBUST_WOBBLE`) it lights only if a clean strike pots at 3+ neighbouring guide paces in a row, at the
+  paces between them, with the aim 0.1° either way, and as a Perfect strike. Re-measured: outright misses on lit lines
+  10.4% -> 1.0% (only at paces outside the range found, very soft or very hard), and inside that range 247 of 247 clean
+  strikes potted. About half as many aims light (the coin-flip ones no longer do). No pace band (playtest: not wanted).
+- The `guide` test now waits for the guide to finish each aim (it saw 3 lit aims instead of ~100) and checks the
+  guarantee: a clean strike pots at every pace across the range the guide found.
+
 ## 29 Nov 2026 (later still): the Points chip keeps its size
 
 - **Points chip** (playtest: five-figure totals squashed up against the label, and from six figures the chip pushed

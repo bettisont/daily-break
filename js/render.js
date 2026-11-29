@@ -857,18 +857,40 @@ function kissAt(ball) {
 // A pace adds the pockets the followed ball drops into, struck perfectly and Perfect. If none of the paces pots into
 // the pocket the line ends in, the in-between paces are tried too (some pots only drop between two guide paces).
 const GUIDE_BUDGET = 3;
+// (29 Nov playtest: a clean strike on a lit line missed outright, skimming the pocket's edge. Measured: 40% of lit
+// lines had a pace where a clean strike, exactly on the line, slid past the jaw, because a line lit if the ball dropped
+// at any one pace, and many only just caught the pocket.) A line now lights only if it pots robustly with a clean
+// strike: at least ROBUST_RUN neighbouring guide paces in a row (phase 1), then the paces in between, the middle
+// pace with the aim a touch either way (ROBUST_WOBBLE) and as a Perfect strike (phase 2). The pocket lights once all
+// of that holds, a few frames after the aim settles.
+const ROBUST_RUN = 3, ROBUST_WOBBLE = 0.1 * Math.PI / 180;
 function stepGuide(sp, sd) {
   const res = guideSim.res, t0 = performance.now();
   if (!res) return;
-  while (res.todo.length && (performance.now() - t0 < GUIDE_BUDGET || res.todo.length === (res.mid ? GUIDE_PACES_MID : GUIDE_PACES).length)) {
-    const pw = res.todo.shift();
-    for (const i of guidePotsAt(table, aim.angle, pw, sp, GUIDE_KICK, GUIDE_CUSH, sd)) {
-      if (!potsPerfect(aim.angle, pw, sp, sd, i)) continue;
-      res.pots.add(i);
-      if (!res.paces.has(i)) res.paces.set(i, []);
-      const v = res.paces.get(i); v.push(pw); v.sort((a, b) => a - b);
+  while (res.todo.length && (performance.now() - t0 < GUIDE_BUDGET || res.first)) {
+    res.first = false;
+    const job = res.todo.shift();
+    if (typeof job === 'number') {   // phase 1: one guide pace, a clean strike
+      for (const i of guidePotsAt(table, aim.angle, job, sp, GUIDE_KICK, GUIDE_CUSH, sd)) { if (!res.norm.has(i)) res.norm.set(i, new Set()); res.norm.get(i).add(job); }
+    } else if (!res.bad.has(job.i)) {   // phase 2: a check for one pocket (once it has failed one, the rest are skipped)
+      const ok = job.perfect ? potsPerfect(job.a, job.pw, sp, sd, job.i) : guidePotsAt(table, job.a, job.pw, sp, GUIDE_KICK, GUIDE_CUSH, sd).includes(job.i);
+      if (!ok) res.bad.add(job.i);
     }
-    if (!res.todo.length && !res.mid && res.ends != null && !res.pots.has(res.ends)) { res.mid = true; res.todo = [...GUIDE_PACES_MID]; }
+    if (res.todo.length) continue;
+    if (res.phase === 1) {
+      // the longest run of neighbouring paces each pocket pots at; ROBUST_RUN or more goes on to phase 2
+      res.phase = 2;
+      for (const [i, set] of res.norm) {
+        let run = [], best = [];
+        for (const pw of GUIDE_PACES) { if (set.has(pw)) { run.push(pw); if (run.length > best.length) best = [...run]; } else run = []; }
+        if (best.length < ROBUST_RUN) continue;
+        const mid = best[Math.floor(best.length / 2)];
+        res.runs.set(i, best);
+        for (let k = 1; k < best.length; k++) res.todo.push({ i, a: aim.angle, pw: +((best[k - 1] + best[k]) / 2).toFixed(3) });
+        res.todo.push({ i, a: aim.angle - ROBUST_WOBBLE, pw: mid }, { i, a: aim.angle + ROBUST_WOBBLE, pw: mid }, { i, a: aim.angle, pw: mid, perfect: true });
+      }
+    }
+    if (!res.todo.length) for (const [i, run] of res.runs) if (!res.bad.has(i)) { res.pots.add(i); res.paces.set(i, run); }
   }
 }
 // In the timed run the lines warm from cream towards gold as the multiplier climbs (28 Nov playtest), on multHeat's curve
@@ -1035,10 +1057,9 @@ function drawGuide(c, dx, dy, hit, t) {
       // (23 Nov review: 9 sims every time the aim moved stuttered the guide to ~12 fps on a phone during fine aiming)
       // The sims only run when the drawn object-ball path ends in, or passes close to, a pocket: most aims don't, and
       // a pot the ring could light runs along the drawn path. The paces are tried nearest your pull first, a few each
-      // frame within GUIDE_BUDGET ms (stepGuide), so the ring lights as soon as one drops and the rest of the pace band
-      // fills in over the next frames.
+      // frame within GUIDE_BUDGET ms (stepGuide), then the robustness checks; the ring lights once they all hold.
       const cands = guideCandidates(c, dx, dy, hit), pw0 = hold ? power : (lastPower || 0.4);
-      res = { pots: new Set(), paces: new Map(), cands, ends: cands.ends, todo: cands.size ? [...GUIDE_PACES].sort((x, y) => Math.abs(x - pw0) - Math.abs(y - pw0)) : [], mid: false };
+      res = { pots: new Set(), paces: new Map(), norm: new Map(), runs: new Map(), bad: new Set(), phase: 1, first: true, cands, ends: cands.ends, todo: cands.size ? [...GUIDE_PACES].sort((x, y) => Math.abs(x - pw0) - Math.abs(y - pw0)) : [] };
       if (guideSim.memo.size >= 400) guideSim.memo.delete(guideSim.memo.keys().next().value);
       guideSim.memo.set(mkey, res);
     }
