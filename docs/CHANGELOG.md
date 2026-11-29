@@ -4,6 +4,17 @@ Newest first. One entry per dated change: what changed, why, and the key numbers
 `HANDOFF.md`; this is the history, including things that were tried and taken out (most are still in the git
 history under the commit named).
 
+## 29 Nov 2026: multiplier levels, heat trails, a warming aim line
+
+- **Multiplier levels** (playtest: a high multiplier should feel good; the bar was nearly full from x8 and stuck at
+  x12). `multLevel` (state.js): level 1 is x1-x5, 2 is x5-x8, 3 is x8-x12, then every +4. The meter's bar runs through
+  the current level and a badge says which (LV 2); reaching the next, the bar fills, the cell pops (`lvup`) and the bar
+  starts again; dropping back, it drains and the badge ticks down. The number, badge and bar take the level's colour:
+  cream, amber, pink, then from x12 a slow gold shimmer across the number (no flashing).
+- **Heat trails**: from x3, every rolling ball leaves a short soft trail (a third of a second) in the level's colour,
+  stronger each level (`drawHeatTrails`, render.js). Timed run only.
+- **The aim line warms** from cream towards gold as the multiplier climbs (`guideRgb`, on `multHeat`'s curve).
+
 ## 28 Nov 2026 (later): lifts in sync with the tally, milestone callouts, aiming doesn't cut the tally
 
 - **The music follows the multiplier as the tally shows it** (playtest: the drop should be in sync with the new

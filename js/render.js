@@ -411,6 +411,32 @@ function drawTunnel(tn, t, dt) {
     ctx.restore();
   });
 }
+// Heat trails (28 Nov playtest: a high multiplier should feel good to be on). In the timed run, from x3, every rolling
+// ball leaves a short soft trail on the felt, in the multiplier level's colour (multLevel: cream, then amber from x5,
+// pink from x8, gold from x12), stronger the higher the level. A third of a second long, so it never clutters.
+const TRAIL_LIFE = 0.32;
+function drawHeatTrails(dt) {
+  const on = round?.trick && meterShown >= 3, L = on ? multLevel(meterShown) : null;
+  for (const b of [table.cue, ...table.balls]) {
+    const tr = b.heat || (b.heat = []);
+    for (const p of tr) p[2] += dt;
+    while (tr.length && tr[0][2] > TRAIL_LIFE) tr.shift();
+    if (!on || b.potted || b.uN) { tr.length = 0; continue; }
+    if (b.vx || b.vy) { const l = tr[tr.length - 1]; if (!l || Math.hypot(b.x - l[0], b.y - l[1]) > 3) tr.push([b.x, b.y, 0]); }
+    if (tr.length < 2) continue;
+    const rgb = levelRgb(L.lv), a0 = [0.22, 0.3, 0.36, 0.42][Math.min(L.lv, 4) - 1];
+    ctx.save(); ctx.lineCap = 'round';
+    for (let i = 1; i < tr.length; i++) {
+      const k = 1 - tr[i][2] / TRAIL_LIFE;   // 1 new .. 0 gone
+      ctx.strokeStyle = `rgba(${rgb},${a0 * k})`; ctx.lineWidth = R * (0.35 + 0.9 * k);
+      ctx.beginPath(); ctx.moveTo(tr[i - 1][0], tr[i - 1][1]); ctx.lineTo(tr[i][0], tr[i][1]); ctx.stroke();
+    }
+    // the trail's end ends at the ball: one last piece from the newest point to where it is now
+    const l = tr[tr.length - 1];
+    ctx.strokeStyle = `rgba(${rgb},${a0})`; ctx.lineWidth = R * 1.25; ctx.beginPath(); ctx.moveTo(l[0], l[1]); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.restore();
+  }
+}
 // a ball that has just come out of a tunnel hops: up and a touch bigger, then down with a small bounce
 function drawLiveBall(b) {
   const k = tunPop.get(b);
@@ -845,12 +871,18 @@ function stepGuide(sp, sd) {
     if (!res.todo.length && !res.mid && res.ends != null && !res.pots.has(res.ends)) { res.mid = true; res.todo = [...GUIDE_PACES_MID]; }
   }
 }
+// In the timed run the lines warm from cream towards gold as the multiplier climbs (28 Nov playtest), on multHeat's curve
+const guideRgb = () => {
+  const k = round?.trick ? multHeat(meterShown) : 0, mix = (a, b) => Math.round(a + (b - a) * k);
+  return `${mix(251, 255)},${mix(248, 196)},${mix(240, 70)}`;
+};
 function drawGuide(c, dx, dy, hit, t) {
   // kept subtle (GUIDE_A scales every line): a hint on the cloth, not the brightest thing on the table
-  const dash = (ax, ay, bx, by, a) => { ctx.save(); ctx.setLineDash([5, 8]); ctx.strokeStyle = `rgba(251,248,240,${a * GUIDE_A})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.restore(); };
-  const ghost = (x, y, a) => { ctx.strokeStyle = `rgba(251,248,240,${a * GUIDE_A})`; ctx.lineWidth = 1.25; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.stroke(); };
+  const gc = guideRgb();
+  const dash = (ax, ay, bx, by, a) => { ctx.save(); ctx.setLineDash([5, 8]); ctx.strokeStyle = `rgba(${gc},${a * GUIDE_A})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.restore(); };
+  const ghost = (x, y, a) => { ctx.strokeStyle = `rgba(${gc},${a * GUIDE_A})`; ctx.lineWidth = 1.25; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.stroke(); };
   const solid = (ax, ay, bx, by, a0, a1, w = 2) => {
-    const g = ctx.createLinearGradient(ax, ay, bx, by); g.addColorStop(0, `rgba(251,248,240,${a0 * GUIDE_A})`); g.addColorStop(1, `rgba(251,248,240,${a1 * GUIDE_A})`);
+    const g = ctx.createLinearGradient(ax, ay, bx, by); g.addColorStop(0, `rgba(${gc},${a0 * GUIDE_A})`); g.addColorStop(1, `rgba(${gc},${a1 * GUIDE_A})`);
     ctx.strokeStyle = g; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
   };
   // "it's in": a bold white ring round the pocket's edge, turning slowly (the same for every pocket, golden or not)
@@ -1331,6 +1363,7 @@ function draw(t, dt) {
   if (phase === 'replay') drawReplay(dt);
   else {
     for (const [b, k] of tunPop) { const n = k + dt / 0.38; if (n > 1.4) tunPop.delete(b); else tunPop.set(b, n); }
+    drawHeatTrails(dt);
     for (const b of table.balls) if (!b.potted && !b.uN) drawLiveBall(b);
     if (!table.cue.potted && !table.cue.uN) drawLiveBall(table.cue);
     drawCatHop(t);   // (a hopping cat is over the balls)

@@ -64,6 +64,21 @@ const MULT = { pot: 0.5, trick: 0.1, gold: 0.2 };
 // change a lot and every step up to x12 still adds something: x2 0.28, x3 0.44, x5 0.65, x8 0.84, x12 1.
 const MULT_TOP = 12;
 const multHeat = m => clamp(Math.log(Math.max(1, m)) / Math.log(MULT_TOP), 0, 1);
+// Multiplier levels (28 Nov playtest), at the same milestones as the music's lifts and the callouts: level 1 is x1-x5,
+// 2 is x5-x8, 3 is x8-x12, and on up every +4 after that, so there's always a next one. The meter's bar shows the way
+// through the current level (k, 0-1) with a badge; the number, the bar and the balls' trails take its colour.
+const MULT_STEPS = [1, 5, 8, 12];
+function multLevel(m) {
+  m = Math.max(1, m);
+  let i = MULT_STEPS.findIndex((v, j) => m < (MULT_STEPS[j + 1] ?? Infinity));
+  let from, to;
+  if (i < MULT_STEPS.length - 1) { from = MULT_STEPS[i]; to = MULT_STEPS[i + 1]; }
+  else { const n = Math.floor((m - 12) / 4); i = MULT_STEPS.length - 1 + n; from = 12 + 4 * n; to = from + 4; }
+  return { lv: i + 1, from, to, k: clamp((m - from) / (to - from), 0, 1) };
+}
+// each level's colour, as "r,g,b": cream, amber, pink, then gold from level 4
+const LEVEL_RGB = ['251,248,240', '255,201,74', '255,61,139', '255,214,102'];
+const levelRgb = lv => LEVEL_RGB[Math.min(lv, LEVEL_RGB.length) - 1];
 const roundMult = m => Math.round(m * 100) / 100;
 const fmtMult = m => `×${roundMult(m)}`;
 const trickFlag = new URLSearchParams(location.search).has('trick');
