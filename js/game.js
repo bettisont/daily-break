@@ -883,7 +883,7 @@ function showTally([baseLabel, base, baseWhy], items, muls, gain, multFrom = met
       pop('win');
       if (label === 'Mult') {
         box.classList.add('hot'); musicFollow(m);
-        if (call) multCallout(call, m);   // MULT SPREE! (a NICE / HUGE / INSANE for the points follows it)
+        if (call) multCallout(call);   // MULT SPREE! (a NICE / HUGE / INSANE for the points follows it)
         bigMoment(m, gain, box, call ? 700 : 0);
       }
       sfx.ding(m);
@@ -918,22 +918,22 @@ function showTally([baseLabel, base, baseWhy], items, muls, gain, multFrom = met
 const BIG_WORDS = [[6000, 'INSANE', 3], [2500, 'HUGE', 2], [1000, 'NICE', 1]];
 // Multiplier level-ups (28 Nov playtest, like ROCKET! and CATAPULT!; every level since 29 Nov): a callout as the new
 // multiplier lands, with the music's lift. Its own look, so it doesn't read as a points word (29 Nov playtest): it
-// shoots out of the Mult meter down to under the tally, upright (the points words tilt), in the level's colour
-// with a glow, and the new multiplier (×6.2) in a tag under it.
+// shoots out of the Mult meter down to under the tally as a "hot rush", an italic word filled white to gold to the
+// level's colour, with speed lines (index.html .multword).
 const MULT_WORDS = ['', '', 'MULT SPREE!', 'MULT FRENZY!', 'MULT MANIA!', 'MULT MAYHEM!', 'OVERDRIVE!'];
 const multWord = lv => MULT_WORDS[lv] || 'UNSTOPPABLE!';
-function multCallout(lv, m) {
+function multCallout(lv) {
   const el = document.createElement('div'), cr = canvas.getBoundingClientRect(), box = document.querySelector('#tally .tn'), r = box?.getBoundingClientRect();
   const from = ($('smX') || $('iLie'))?.getBoundingClientRect();
   el.className = 'multword'; el.style.setProperty('--c', levelRgb(lv));
-  el.innerHTML = `<b>${multWord(lv)}</b><small>${fmtMult(m)}</small>`;   // (the level itself isn't named: 29 Nov playtest)
+  el.innerHTML = `<i></i><b>${multWord(lv)}</b>`;   // (speed lines, the word; no level or multiplier on it: 29 Nov playtest)
   const x = r ? r.left + r.width / 2 : cr.left + cr.width / 2, y = r ? r.bottom + 50 : cr.top + cr.height * 0.4;
   el.style.left = `${x}px`; el.style.top = `${y}px`;
   document.body.appendChild(el);
   // (always on screen, as slamWord)
-  const vw = document.documentElement.clientWidth || innerWidth, room = vw - 24, w = el.offsetWidth * 1.15, word = el.querySelector('b');
+  const vw = document.documentElement.clientWidth || innerWidth, room = vw - 24, word = el.querySelector('b'), w = word.offsetWidth * 1.2;
   if (w > room) word.style.fontSize = `${parseFloat(getComputedStyle(word).fontSize) * room / w}px`;
-  const half = el.offsetWidth * 1.15 / 2, cx = clamp(x, 12 + half, Math.max(12 + half, vw - 12 - half));
+  const half = word.offsetWidth * 1.2 / 2, cx = clamp(x, 12 + half, Math.max(12 + half, vw - 12 - half));
   el.style.left = `${cx}px`;
   if (from) { el.style.setProperty('--dx', `${from.left + from.width / 2 - cx}px`); el.style.setProperty('--dy', `${from.top + from.height / 2 - y}px`); }
   buzz([20, 30, 20, 30, 40]);
