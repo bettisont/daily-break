@@ -92,7 +92,7 @@ const tests = {
             for (let d = -4; d <= 4; d += 0.1) {
               // (since 29 Nov a line lights only once its robustness checks finish, over a few frames: draw until done)
               aim.angle = a0 + d * Math.PI / 180;
-              for (let k = 0; k < 80; k++) { draw(performance.now() / 1000, 0); if (!guideSim.res?.todo.length) break; }
+              for (let k = 0; k < 160; k++) { draw(performance.now() / 1000, 0); if (guideSim.exact) break; }
               draw(performance.now() / 1000, 0); out.frames++;
               if (!guideSim.pks.length) continue;
               out.lit++;

@@ -4,6 +4,17 @@ Newest first. One entry per dated change: what changed, why, and the key numbers
 `HANDOFF.md`; this is the history, including things that were tried and taken out (most are still in the git
 history under the commit named).
 
+## 29 Nov 2026 (late): the lit line comes on smoothly, while you aim
+
+- **The lit line no longer flickers on after the thumb lifts** (playtest: "janky"). The cause: every new aim threw away
+  the robustness checks still running for the last one (`stepGuide`), so while the aim kept moving they never finished,
+  and the line only lit a moment after it stopped. Now the check under way is finished first while the aim stays
+  within `GUIDE_FINISH` (1°) of it, and until the exact aim's own answer is in, the glow goes by the answer for the
+  nearest aim checked (`guideSim.recent`, within `GLOW_HOLD` 0.35°). The glow (line and ring) fades in over about
+  0.15 s and out over 0.2 s (`guideSim.glow`) rather than switching, and the lock-on flare fires once it's properly
+  on. Measured on slow drags across pots: the line lights during the drag and switches on and off once, where before it
+  stayed dark until the aim stopped. What's lit is unchanged: `pks` and the guide test still use the exact answer.
+
 ## 29 Nov 2026 (night): the cue ball passes through its first ball, from 1 Dec
 
 - **No more kisses** (playtest idea): after the cue ball hits the shot's first ball, it passes through that ball for the
