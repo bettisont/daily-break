@@ -570,9 +570,11 @@ function drawFelt(t) {
   if (!sh) { ctx.strokeStyle = P.line; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, H * 0.75); ctx.lineTo(W, H * 0.75); ctx.stroke(); }
   ctx.restore();   // end of the felt clip
   table.pk.forEach((p, i) => {
-    const pr = Math.min(p.cap, R * 1.75) * 0.95;
-    ctx.fillStyle = P.pocketRim; ctx.beginPath(); ctx.arc(p.x, p.y, pr + 6, 0, TAU); ctx.fill();
-    if (P.ring) { ctx.strokeStyle = P.ring; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, pr + 6, 0, TAU); ctx.stroke(); }
+    // The hole is exactly where a ball drops: its centre inside p.cap (29 Nov playtest: the hole and rim were drawn out
+    // to 34 px on a 30 px pocket, so a line that hit the cushion beside the pocket looked like it went in). A thin rim.
+    const pr = p.cap;
+    ctx.fillStyle = P.pocketRim; ctx.beginPath(); ctx.arc(p.x, p.y, pr + 3, 0, TAU); ctx.fill();
+    if (P.ring) { ctx.strokeStyle = P.ring; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, pr + 3, 0, TAU); ctx.stroke(); }
     if (!table.openPocket(i)) {
       ctx.fillStyle = '#9a6c48'; ctx.beginPath(); ctx.arc(p.x, p.y, pr, 0, TAU); ctx.fill();
       ctx.strokeStyle = '#5e3c26'; ctx.lineWidth = 3; const k = R * 0.6;
@@ -1012,7 +1014,9 @@ function drawGuide(c, dx, dy, hit, t) {
     if (leg > 0 || h.ball || h.tunnel != null) return null;
     let nx = h.nx, ny = h.ny;
     if (h.bumper) { const d = Math.hypot(x - h.bumper.x, y - h.bumper.y) || 1; nx = (x - h.bumper.x) / d; ny = (y - h.bumper.y) / d; }
-    if (nx == null || table.pk.some(p => Math.hypot(p.x - x, p.y - y) < p.cap + R * 2.5)) return null;   // a bar, or a pocket's jaws
+    // (no leg off a bar; nor off a pocket's jaws on a line that could go in, but an unlit line (toPk false) shows the ball
+    // coming back off the cushion beside the pocket, like any other miss: 29 Nov playtest)
+    if (nx == null || (toPk && table.pk.some(p => Math.hypot(p.x - x, p.y - y) < p.cap + R * 2.5))) return null;
     // off the cushion as the physics does it: the speed into it drops to e of itself, the speed along it is kept;
     // off a bumper or the cat, the way a simulation at your pace says it goes (bumperBounce)
     const k = ux * nx + uy * ny, e = h.bumper ? (h.bumper.cat ? CAT_E : BUMPER_E) : CUSHION_E;

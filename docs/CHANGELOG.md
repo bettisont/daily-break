@@ -10,6 +10,11 @@ history under the commit named).
   other line that misses). It used to end short of a pocket it pointed into but didn't pot; now only a lit line runs
   into a pocket (`objPath`'s `toPk`), and an unlit one runs on to the jaw or cushion the ball really meets, with the
   usual bounce leg where there is one.
+- **The pockets are drawn the size that catches a ball** (playtest: make them consistent with the line). The hole is
+  now exactly `p.cap` (a ball drops when its centre is inside it), with a thin rim; it was drawn out to 34 px with its
+  rim on a 30 px pocket, so a line that hit the cushion just beside a pocket ended on the pocket and looked like it went
+  in. And an unlit line that meets the cushion beside a pocket now shows the ball coming back off it (it used to just
+  stop there). So a line that ends inside the black goes in; one that stops on the rim and bounces doesn't.
 
 - **The lit line no longer flickers on after the thumb lifts** (playtest: "janky"). The cause: every new aim threw away
   the robustness checks still running for the last one (`stepGuide`), so while the aim kept moving they never finished,
