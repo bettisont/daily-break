@@ -6,6 +6,11 @@ history under the commit named).
 
 ## 29 Nov 2026 (late): the lit line comes on smoothly, while you aim
 
+- **An unlit line is drawn like any other miss** (playtest: it stopped halfway to the pocket and faded, unlike every
+  other line that misses). It used to end short of a pocket it pointed into but didn't pot; now only a lit line runs
+  into a pocket (`objPath`'s `toPk`), and an unlit one runs on to the jaw or cushion the ball really meets, with the
+  usual bounce leg where there is one.
+
 - **The lit line no longer flickers on after the thumb lifts** (playtest: "janky"). The cause: every new aim threw away
   the robustness checks still running for the last one (`stepGuide`), so while the aim kept moving they never finished,
   and the line only lit a moment after it stopped. Now the check under way is finished first while the aim stays

@@ -986,14 +986,15 @@ function drawGuide(c, dx, dy, hit, t) {
   // the straight line only clips the pocket's mouth), or into a tunnel and on out of the far end, or a short fading stub.
   // The object ball's path as segments [ax, ay, bx, by, leg], ending in a pocket (pk) or not. Drawn after, so a pot
   // lights the whole path up, not just its last leg.
-  const objPath = (px, py, ux, uy, skip, from, depth, leg, segs) => {
+  // (toPk false: only a pocket that really pots ends the line; otherwise it runs on to the cushion or jaw it hits)
+  const objPath = (px, py, ux, uy, skip, from, depth, leg, segs, toPk = true) => {
     const h = trace(table, px, py, ux, uy, skip);
     let pk = null;
     for (const i of guideSim.potsInto) {
       const p = table.pk[i], sAt = (p.x - px) * ux + (p.y - py) * uy, perp = Math.abs((p.x - px) * uy - (p.y - py) * ux);
       if (sAt > 0 && perp < p.cap + R && sAt <= h.t + p.cap + R && (!pk || sAt < pk.s)) pk = { i, s: sAt };
     }
-    pk = pk || pocketAlong(px, py, ux, uy, h.t);
+    if (toPk) pk = pk || pocketAlong(px, py, ux, uy, h.t);
     if (pk) { const e = toRim(px, py, ux, uy, pk); segs.push([px + ux * from, py + uy * from, px + ux * e, py + uy * e, leg]); return pk.i; }
     if (!isFinite(h.t)) return null;
     const x = px + ux * h.t, y = py + uy * h.t;
@@ -1001,7 +1002,7 @@ function drawGuide(c, dx, dy, hit, t) {
     if (h.tunnel != null && depth < 1) {
       tunAimWant = true; tunAimFrom = h.tunnel;
       const o = tunExit(tunMouths(hole)[1 - h.tunnel]);
-      return objPath(o.x, o.y, ux, uy, skip, 0, depth + 1, leg, segs);
+      return objPath(o.x, o.y, ux, uy, skip, 0, depth + 1, leg, segs, toPk);
     }
     // a line that stops in the jaws of a pocket the ball really drops into goes in (it ended ~3 px short on steep
     // approaches to a corner, and those pots stayed dark: 23 Nov review)
@@ -1019,7 +1020,7 @@ function drawGuide(c, dx, dy, hit, t) {
     const bd = h.bumper && skip ? bumperBounce(skip, h.bumper) : null;
     if (bd) [rx, ry] = bd;
     const rl = Math.hypot(rx, ry) || 1;
-    return objPath(x + nx * 0.5, y + ny * 0.5, rx / rl, ry / rl, skip, 0, depth, leg + 1, segs);
+    return objPath(x + nx * 0.5, y + ny * 0.5, rx / rl, ry / rl, skip, 0, depth, leg + 1, segs, toPk);
   };
   guidePath = (px, py, ux, uy, skip, segs) => objPath(px, py, ux, uy, skip, 0, 0, 0, segs);
   const objLine = (px, py, ux, uy, skip, from) => {
@@ -1034,9 +1035,10 @@ function drawGuide(c, dx, dy, hit, t) {
     const g = end != null && end === guideSim.glowPk ? guideSim.glow || 0 : 0;
     if (g > 0.99) { onTargetPath(segs); return; }
     if (g > 0.01) { ctx.save(); ctx.globalAlpha = g; onTargetPath(segs); ctx.restore(); ctx.save(); ctx.globalAlpha = 1 - g; }
-    // The line points into a pocket the ball doesn't actually drop into (it clips the jaws, or a bank comes off the
-    // cushion a little differently): fade it out short of the pocket, so it never looks like it goes in unlit. If it's
+    // Not lit: drawn like any other line that misses (29 Nov playtest: it used to stop short of the pocket and fade, unlike
+    // every other miss), on to the cushion or jaw the ball really meets, and the usual one bounce leg. If it's
     // because the cue ball comes back into it (a kiss), show the cue ball's path to there and a small red cross.
+    const miss = []; objPath(px, py, ux, uy, skip, from, 0, 0, miss, false);
     if (end != null && segs.length && !guideSim.res?.todo.length) {
       const kz = kissAt(skip);
       if (kz && kz.pts.length > 1) {
@@ -1048,11 +1050,7 @@ function drawGuide(c, dx, dy, hit, t) {
         ctx.restore();
       }
     }
-    if (end != null && segs.length) {
-      const [ax, ay, bx, by] = segs[segs.length - 1], L = Math.hypot(bx - ax, by - ay), k = Math.max(0, L - 2.5 * R) / (L || 1);
-      segs[segs.length - 1] = [ax, ay, ax + (bx - ax) * k, ay + (by - ay) * k, segs[segs.length - 1][4], true];
-    }
-    for (const [ax, ay, bx, by, leg, fade] of segs) { const a = leg ? 0.65 : 0.9; solid(ax, ay, bx, by, a, fade ? 0 : a); }
+    for (const [ax, ay, bx, by, leg, fade] of miss) { const a = leg ? 0.65 : 0.9; solid(ax, ay, bx, by, a, fade ? 0 : a); }
     if (g > 0.01) ctx.restore();
   };
   // after the lines: ring the pocket the lit line goes into, and flare when the aim first lands on a pot (at most
