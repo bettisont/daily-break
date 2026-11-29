@@ -26,6 +26,9 @@ const RULES = {
   MORE_POINTS_FROM: '2026-11-29', // more for the multiplier to multiply (29 Nov playtest; scoreTrick): a table-clear and a
                                   // run-out bonus, a quick-shot bonus, escalating multi-ball pots and double banks.
                                   // From today, on purpose: shipped at 01:30 UTC with no runs recorded for 29 Nov yet
+  GHOST_FIRST_FROM: '2026-12-01', // after the cue ball hits its first ball, it passes through that ball for the rest of the
+                                  // shot (no kisses knocking it off its line); it still hits every other ball. Player
+                                  // shots only (Table.ghost): course generation never sets it, so no course changes
   SMOOTH_JOINS_FROM: '2026-11-30', // a ball meeting a shaped table's cushion near a join, where two cushions meet at an
                                    // outward corner (the oval's 56 joins above all), bounces off the cushion itself,
                                    // not off the end of its neighbour (it came off up to 60° away from the aim line)

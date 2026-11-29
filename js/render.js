@@ -1438,7 +1438,16 @@ function draw(t, dt) {
     for (const [b, k] of tunPop) { const n = k + dt / 0.38; if (n > 1.4) tunPop.delete(b); else tunPop.set(b, n); }
     drawHeatTrails(dt);
     for (const b of table.balls) if (!b.potted && !b.uN) drawLiveBall(b);
-    if (!table.cue.potted && !table.cue.uN) drawLiveBall(table.cue);
+    if (!table.cue.potted && !table.cue.uN) {
+      // passing through its first ball (RULES.GHOST_FIRST_FROM): the cue ball goes see-through while they overlap, with
+      // a faint ring, so it reads as a rule rather than a glitch
+      const fh = table.ghost && table.shot?.firstHit, c = table.cue, dd = fh && !fh.potted ? Math.hypot(c.x - fh.x, c.y - fh.y) : Infinity;
+      if (dd < 2 * R + 6) {
+        const k = clamp((2 * R + 6 - dd) / (R + 6), 0, 1);
+        drawBall(c, c.x, c.y, 1, 1 - 0.6 * k);
+        ctx.save(); ctx.strokeStyle = `rgba(255,255,255,${0.55 * k})`; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(c.x, c.y, R + 2, 0, TAU); ctx.stroke(); ctx.restore();
+      } else drawLiveBall(c);
+    }
     drawCatHop(t);   // (a hopping cat is over the balls)
   }
   // the cue drives on through where the cue ball was, then eases back and fades

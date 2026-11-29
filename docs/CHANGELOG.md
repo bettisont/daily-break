@@ -4,6 +4,16 @@ Newest first. One entry per dated change: what changed, why, and the key numbers
 `HANDOFF.md`; this is the history, including things that were tried and taken out (most are still in the git
 history under the commit named).
 
+## 29 Nov 2026 (night): the cue ball passes through its first ball, from 1 Dec
+
+- **No more kisses** (playtest idea): after the cue ball hits the shot's first ball, it passes through that ball for the
+  rest of the shot (`Table.ghost`, `RULES.GHOST_FIRST_FROM` 2026-12-01; practice at once), so it can't come back into
+  it and knock it off its line; it still hits every other ball (cannons, and knocking other balls, unchanged). While
+  they overlap the cue ball goes see-through with a faint dashed ring. Player shots only: the game sets `table.ghost`
+  in `startHole`, and course generation's tables never have it, so no course changes (layouts snapshot unchanged). The
+  aim guide simulates the same rule (cloneTable keeps it), so kisses stop darkening lit lines. Switched on from 1 Dec,
+  not 30 Nov: some time zones were already on 30 Nov when it was built. New test `ghost`.
+
 ## 29 Nov 2026 (evening): a lit line means a clean strike pots it
 
 - **The guide only lights robust pots** (playtest: a clean strike on a lit line missed outright). Measured on 27-29

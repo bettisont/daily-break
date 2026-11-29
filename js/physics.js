@@ -13,6 +13,7 @@ class Table {
     this.cat = hole.cat ? { ...hole.cat } : null;
     this.bumps = this.cat ? [...hole.bumpers, this.cat] : hole.bumpers;   // bumpers, plus the cat while it's on the felt
     this.gp = 0;   // how far the gate is open
+    this.ghost = false;   // the cue ball passes through its first ball after hitting it (set by the game: startHole)
   }
   openPocket(i) { return !this.hole.closed.includes(i); }
   live() { return [this.cue, ...this.balls].filter(b => !b.potted); }
@@ -53,6 +54,9 @@ class Table {
       for (let j = i + 1; j < live.length; j++) {
         const a = live[i], b = live[j];
         if (!a.vx && !a.vy && !b.vx && !b.vy) continue;
+        // (from RULES.GHOST_FIRST_FROM, player shots only: the cue ball passes through the ball it hit first, 29 Nov
+        // playtest; course generation never sets this.ghost, so every course is unchanged)
+        if (this.ghost && s && s.firstHit && ((a === this.cue && b === s.firstHit) || (b === this.cue && a === s.firstHit))) continue;
         const dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy, min = 2 * R;
         if (d2 >= min * min || d2 === 0) continue;
         // rewind the pair to the exact moment of contact so the collision normal is precise
