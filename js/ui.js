@@ -27,6 +27,15 @@ const ICON = {
 };
 const ic = name => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
 
+// The Points number shrinks to fit its chip if it runs long (29 Nov playtest: a seven-figure total overflowed it)
+function fitPts() {
+  const el = $('ptsVal'), chip = $('ptsChip');
+  if (!el || !chip) return;
+  el.style.fontSize = '';
+  const room = chip.clientWidth - 16, w = el.scrollWidth;
+  if (w > room && room > 0) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * room / w}px`;
+}
+addEventListener('resize', () => fitPts());
 // The header: the hole you're on, its par and your score (trick scoring: the hole and your points, which count up).
 function renderCard9() {
   if (round.trick) {
@@ -34,7 +43,7 @@ function renderCard9() {
     // the timed trial: the clock where the hole was, and Points
     if (!$('ptsChip')) $('card9').innerHTML = `<div class="c cur clock" id="clockChip"><b id="clockVal"></b></div><button class="c score" id="ptsChip" title="How your points added up (P)"><span class="lab">Points</span> <b id="ptsVal"></b><i>ⓘ</i></button>`;
     updateClock();
-    if (!ptsHold || !$('ptsVal').textContent) $('ptsVal').textContent = fmtPts(shownPts);
+    if (!ptsHold || !$('ptsVal').textContent) { $('ptsVal').textContent = fmtPts(shownPts); fitPts(); }
     return;
   }
   $('card9').innerHTML = `<div class="c cur lvl"><b>Hole ${Math.min(round.level + 1, HOLES)}/${HOLES}</b></div><div class="c">Par <b>${parOf(round.level)}</b></div><div class="c score">Score <b>${toPar(parTotal())}</b></div>`;
