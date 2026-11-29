@@ -919,14 +919,14 @@ const BIG_WORDS = [[6000, 'INSANE', 3], [2500, 'HUGE', 2], [1000, 'NICE', 1]];
 // Multiplier level-ups (28 Nov playtest, like ROCKET! and CATAPULT!; every level since 29 Nov): a callout as the new
 // multiplier lands, with the music's lift. Its own look, so it doesn't read as a points word (29 Nov playtest): it
 // shoots out of the Mult meter down to under the tally, upright (the points words tilt), in the level's colour
-// with a glow, and a "LEVEL 3 · ×6" tag under it.
+// with a glow, and the new multiplier (×6.2) in a tag under it.
 const MULT_WORDS = ['', '', 'MULT SPREE!', 'MULT FRENZY!', 'MULT MANIA!', 'MULT MAYHEM!', 'OVERDRIVE!'];
 const multWord = lv => MULT_WORDS[lv] || 'UNSTOPPABLE!';
 function multCallout(lv, m) {
   const el = document.createElement('div'), cr = canvas.getBoundingClientRect(), box = document.querySelector('#tally .tn'), r = box?.getBoundingClientRect();
   const from = ($('smX') || $('iLie'))?.getBoundingClientRect();
   el.className = 'multword'; el.style.setProperty('--c', levelRgb(lv));
-  el.innerHTML = `<b>${multWord(lv)}</b><small>LEVEL ${lv} · ${fmtMult(m)}</small>`;
+  el.innerHTML = `<b>${multWord(lv)}</b><small>${fmtMult(m)}</small>`;   // (the level itself isn't named: 29 Nov playtest)
   const x = r ? r.left + r.width / 2 : cr.left + cr.width / 2, y = r ? r.bottom + 50 : cr.top + cr.height * 0.4;
   el.style.left = `${x}px`; el.style.top = `${y}px`;
   document.body.appendChild(el);

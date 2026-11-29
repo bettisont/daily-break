@@ -14,8 +14,8 @@ history under the commit named).
 - **The music lifts on every level-up** (was only x3 / x6 / x10; the levels go on every +4): `musicLift` checks
   `multLevel`. The new layers still stop at x10.
 - **Mult callouts look different from the points words** (playtest): `multCallout` shoots out of the Mult meter and
-  lands upright under the tally (the points words tilt), in the level's colour with a glow, with a "LEVEL 3 · ×6.2"
-  tag. Names by level: MULT SPREE!, MULT FRENZY!, MULT MANIA!, then MULT MAYHEM! (x14), OVERDRIVE! (x18),
+  lands upright under the tally (the points words tilt), in the level's colour with a glow, with the new multiplier
+  ("×6.2") in a tag under it (the level isn't named: playtest). Names by level: MULT SPREE!, MULT FRENZY!, MULT MANIA!, then MULT MAYHEM! (x14), OVERDRIVE! (x18),
   UNSTOPPABLE! beyond.
 
 ## 29 Nov 2026 (later): milestones brought down to x3 / x6 / x10
