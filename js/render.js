@@ -412,8 +412,8 @@ function drawTunnel(tn, t, dt) {
   });
 }
 // Heat trails (28 Nov playtest: a high multiplier should feel good to be on). In the timed run, from x3, every rolling
-// ball leaves a short soft trail on the felt, in the multiplier level's colour (multLevel: cream, then amber from x5,
-// pink from x8, gold from x12), stronger the higher the level. A third of a second long, so it never clutters.
+// ball leaves a short soft trail on the felt, in the multiplier level's colour (multLevel: amber from x3, pink from x6,
+// gold from x10), stronger the higher the level. A third of a second long, so it never clutters.
 const TRAIL_LIFE = 0.32;
 function drawHeatTrails(dt) {
   const on = round?.trick && meterShown >= 3, L = on ? multLevel(meterShown) : null;

@@ -4,6 +4,13 @@ Newest first. One entry per dated change: what changed, why, and the key numbers
 `HANDOFF.md`; this is the history, including things that were tried and taken out (most are still in the git
 history under the commit named).
 
+## 29 Nov 2026 (later): milestones brought down to x3 / x6 / x10
+
+- **Level-ups, music lifts and callouts at x3, x6 and x10** (were x5, x8, x12; then every +4: x14, x18...), so most
+  runs reach one (playtest). `MULT_STEPS`, `ARC_LIFTS`, `MULT_CALLS` and the music's milestone layers moved together:
+  MULT SPREE! x3, MULT FRENZY! x6, MULT MANIA! x10. The music's gradual build (tempo, filter: `multHeat`) still runs
+  to x12.
+
 ## 29 Nov 2026: multiplier levels, heat trails, a warming aim line
 
 - **Multiplier levels** (playtest: a high multiplier should feel good; the bar was nearly full from x8 and stuck at

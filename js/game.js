@@ -871,7 +871,7 @@ function showTally([baseLabel, base, baseWhy], items, muls, gain, multFrom = met
       box.appendChild(chip);
       buzz(12);
     });
-    // Past x5, x8 or x12 the music lifts as the new multiplier lands (28 Nov playtest: in sync with it): the lift is
+    // Past x3, x6 or x10 the music lifts as the new multiplier lands (28 Nov playtest: in sync with it): the lift is
     // booked now, on the beat nearest the landing, and the landing waits for that beat if it's a little later
     let late = 0;
     const call = label === 'Mult' ? MULT_CALLS.find(([L]) => multFrom < L && m >= L) : null;
@@ -915,9 +915,10 @@ function showTally([baseLabel, base, baseWhy], items, muls, gain, multFrom = met
 // shakes; and a big shot gets a word slammed in under the tally: NICE from
 // 1,000 points, HUGE from 2,500, INSANE from 6,000. Short and out of the way: gone in about a second.
 const BIG_WORDS = [[6000, 'INSANE', 3], [2500, 'HUGE', 2], [1000, 'NICE', 1]];
-// Multiplier milestones (28 Nov playtest, like ROCKET! and CATAPULT!): climbing past x5, x8 or x12 slams one in as the
+// Multiplier milestones (28 Nov playtest, like ROCKET! and CATAPULT!): climbing past x3, x6 or x10 (x5 / x8 / x12 until
+// 29 Nov) slams one in as the
 // new multiplier lands, with the music's lift (audio.js ARC_LIFTS, the same three). The highest one passed is said.
-const MULT_CALLS = [[12, 'MULT MANIA!', 3], [8, 'MULT FRENZY!', 3], [5, 'MULT SPREE!', 2]];
+const MULT_CALLS = [[10, 'MULT MANIA!', 3], [6, 'MULT FRENZY!', 3], [3, 'MULT SPREE!', 2]];
 function bigMoment(m, gain, box, wait = 0) {
   if (m >= 3) fx.shake = Math.max(fx.shake, Math.min(9, 2 + m * 1.2));   // (the white flash with it went: 23 Nov playtest)
   const big = BIG_WORDS.find(([at]) => gain >= at);

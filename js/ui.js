@@ -110,7 +110,7 @@ function updateStreakMeter(m) {
   el.style.setProperty('--heat', multHeat(m).toFixed(3));
   sx.parentElement.classList.toggle('hot', m > 1);
   el.classList.toggle('max', m >= 3);
-  // Levels (28 Nov playtest): the bar runs through the current level (x1-x5, x5-x8, x8-x12, then every +4), with a badge,
+  // Levels (28 Nov playtest): the bar runs through the current level (x1-x3, x3-x6, x6-x10, then every +4), with a badge,
   // and the number, the bar and the badge take the level's colour. Reaching the next level, the bar fills, pops and
   // starts again; dropping back, it drains to where you are in the lower level and the badge ticks down.
   const L = multLevel(m), fill = $('smFill'), was = el.lv || 1;

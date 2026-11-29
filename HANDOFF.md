@@ -78,9 +78,9 @@ upcoming day. Gate the change behind a date in `RULES` (`js/core.js`) instead, s
     over three progressions (`ARC_PROG`: Am7-Fmaj7-Dm7-Em7, Fmaj7-G-Em7-Am7, Dm7-Am7-Bbmaj7-E), with an arpeggio
     shape per section (`ARC_ARPS`) and a sparse lead (`ARC_LEAD`). The song reads the multiplier on its own 1-5 scale, m = 1 + 4 `multHeat`(mult)
     (since 28 Nov: it builds to x12, see `MULT_TOP`). The music follows the
-    multiplier as the tally applies it (`musicFollow`). Lifts (28 Nov): past x5, x8 and x12 (`ARC_LIFTS`) the tally books
+    multiplier as the tally applies it (`musicFollow`). Lifts (28 Nov): past x3, x6 and x10 (`ARC_LIFTS`; x5 / x8 / x12 until 29 Nov) the tally books
     one (`musicLift`) on the beat nearest its new multiplier's landing, and lands with it: a beat of silence over a
-    riser, then a crash (`arcLand`) and a layer that only plays from there (x5 arp sparkle, x8 lead an octave up, x12
+    riser, then a crash (`arcLand`) and a layer that only plays from there (x3 arp sparkle, x6 lead an octave up, x10
     off-beat chord stabs), with a callout (`MULT_CALLS`: MULT SPREE! / MULT FRENZY! / MULT MANIA!). Tempo `arcBpm`: 112 at m1, +6 per step, 136 at m5 (x12).
     Drums go to `arcadeBus`; synths through `arcPump` (ducked under each kick) and `arcSynth`, a low-pass that opens
     with the multiplier (`arcCut`: about 700 Hz at m1, wide open by m4.2, about x6.5); the arp and lead feed a dotted-8th echo

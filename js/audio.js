@@ -111,15 +111,15 @@ function playChord() {
 // - the pad and bass duck under every kick (sidechain pump), and a reverse-cymbal swell leads into every fourth bar;
 // - the music follows the multiplier as the shot's tally shows it (musicFollow: the old value until the tally applies
 //   the new one), not the moment the shot is scored, a second or two earlier;
-// - the lift (28 Nov playtest: a high multiplier should feel better to be on): climbing past x5, x8 or x12
+// - the lift (28 Nov playtest: a high multiplier should feel better to be on): climbing past x3, x6 or x10
 //   (ARC_LIFTS), the tally books it (musicLift) for the moment its new multiplier lands, moved to the nearest beat:
 //   the music cuts out for the beat before, with a riser over the silence, and slams back on that beat with a crash, a
-//   boom and the filter thrown open, bringing in a layer that only plays from there: x5 a sparkle an octave over the
-//   arpeggio, x8 the lead doubled an octave up, x12 off-beat chord stabs. The tally lands with it, with a callout.
+//   boom and the filter thrown open, bringing in a layer that only plays from there: x3 a sparkle an octave over the
+//   arpeggio, x6 the lead doubled an octave up, x10 off-beat chord stabs. The tally lands with it, with a callout.
 //   Each climb past a milestone lifts again; a drop or a cut-short tally calls it off.
 // ARC_SONG: eight 4-bar sections (64 s) over three progressions; the arpeggio's shape changes each section.
 const ARC = { next: 0, step: 0, timer: null, mult: 1, cut: 0, dropTo: -1, abs: 0, follow: null, lift: null }, ARC_AHEAD = 0.15;
-const ARC_LIFTS = [5, 8, 12], ARC_BUS = 0.55;
+const ARC_LIFTS = [3, 6, 10], ARC_BUS = 0.55;   // (the multiplier levels' milestones, multLevel: x5 / x8 / x12 until 29 Nov)
 const arcBpm = m => 112 + (m - 1) * 6;
 const mtof = n => 440 * Math.pow(2, (n - 69) / 12);
 // chords as MIDI notes (low to high), one per bar
@@ -268,16 +268,16 @@ function arcadeStep(st, t, m, s16, mult = 1) {
   if (m >= 1.5) {
     const idx = ARC_ARPS[secIdx % ARC_ARPS.length][i], n = ch[idx % 4] + 12 * (1 + (idx >> 2));
     arcVoice('square', mtof(n), t, s16 * 0.7, i % 4 === 2 ? 0.022 : 0.015, arcSynth, 0.003, 0.06, [0], 0.45);
-    // from x5 (the first lift): a sparkle an octave over it
-    if (mult >= 5) arcVoice('triangle', mtof(n + 12), t, s16 * 0.45, 0.012, arcSynth, 0.002, 0.04, [0], 0.3);
+    // from x3 (the first lift): a sparkle an octave over it
+    if (mult >= 3) arcVoice('triangle', mtof(n + 12), t, s16 * 0.45, 0.012, arcSynth, 0.002, 0.04, [0], 0.3);
   }
   // lead from x3: long notes that swell in, with a lot of echo
   const ln = m >= 3 && ARC_LEAD[sec][bar].find(([s]) => s === i);
   if (ln) arcVoice('sawtooth', mtof(ln[1]), t, ln[2] * s16, 0.02, arcSynth, 0.04, 0.2, [-7, 7], 0.6);
-  // from x8 (the second lift): the lead doubled an octave up
-  if (ln && mult >= 8) arcVoice('square', mtof(ln[1] + 12), t, ln[2] * s16, 0.009, arcSynth, 0.04, 0.2, [-5, 5], 0.5);
-  // from x12 (the third): off-beat chord stabs, wide, ducking under the kick with the pad
-  if (mult >= 12 && i % 4 === 2) ch.forEach(n => arcVoice('sawtooth', mtof(n + 12), t, s16 * 1.3, 0.006, arcPump, 0.004, 0.08, [-14, 0, 14]));
+  // from x6 (the second lift): the lead doubled an octave up
+  if (ln && mult >= 6) arcVoice('square', mtof(ln[1] + 12), t, ln[2] * s16, 0.009, arcSynth, 0.04, 0.2, [-5, 5], 0.5);
+  // from x10 (the third): off-beat chord stabs, wide, ducking under the kick with the pad
+  if (mult >= 10 && i % 4 === 2) ch.forEach(n => arcVoice('sawtooth', mtof(n + 12), t, s16 * 1.3, 0.006, arcPump, 0.004, 0.08, [-14, 0, 14]));
   if (!drums) return;
   // hats: off-beat 8ths, 16ths from x2; an open hat on the off-beats from x4
   const hat16 = m >= 2;
