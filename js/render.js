@@ -860,6 +860,23 @@ function kissAt(ball) {
   guideSim.kiss = { k, v };
   return v;
 }
+// Does the cue ball drop into a pocket before it reaches anything (29 Nov playtest: the line ran past the hourglass's
+// waist pocket to the 3 ball, but the cue ball fell in on the way)? One sim at your pace, just the cue ball's run to its
+// first contact: if it's potted first, where it dropped and its path there. Kept for the last aim and pace.
+function cueScratchAt() {
+  const pw = Math.max(0.05, Math.round((hold ? power : (lastPower || 0.4)) * 20) / 20), k = `${guideSim.key}:${pw}`;
+  if (guideSim.scr?.k === k) return guideSim.scr.v;
+  const s = cloneTable(table); s.shoot(aim.angle, pw, aim.spin, aim.side);
+  const c = s.cue, pts = [[c.x, c.y]];
+  let v = null;
+  for (let n = 0; n < 4000 && s.moving() && !s.shot.firstHit; n++) {
+    s.step();
+    if (n % 3 === 0 && !c.potted) pts.push([c.x, c.y]);
+    if (c.potted) { const i = s.pk.findIndex(p => Math.hypot(p.x - c.x, p.y - c.y) < p.cap + 2); v = { pts, pocket: i >= 0 ? i : null }; break; }
+  }
+  guideSim.scr = { k, v };
+  return v;
+}
 // Work through the current aim's paces (guideSim.res.todo), at least one and then as many as fit in GUIDE_BUDGET ms.
 // A pace adds the pockets the followed ball drops into, struck perfectly and Perfect. If none of the paces pots into
 // the pocket the line ends in, the in-between paces are tried too (some pots only drop between two guide paces).
@@ -982,6 +999,17 @@ function drawGuide(c, dx, dy, hit, t) {
   // from (sx, sy): the dashed line to the first thing it meets, a ghost ball there, and the object ball's straight line
   const cueLeg = (sx, sy, h, off) => {
     if (!isFinite(h.t)) return;
+    // the cue ball drops into a pocket on the way (a scratch): its line runs into that pocket with a red cross, and
+    // there's no ghost ball or object-ball line, since it never gets there
+    const scr = off ? cueScratchAt() : null;
+    if (scr) {
+      const p = scr.pocket != null ? table.pk[scr.pocket] : null, [lx, ly] = scr.pts[scr.pts.length - 1];
+      ctx.save(); ctx.setLineDash([5, 8]); ctx.strokeStyle = `rgba(251,248,240,${0.85 * GUIDE_A})`; ctx.lineWidth = 1.5;
+      ctx.beginPath(); scr.pts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(sx + dx * off, sy + dy * off)); if (p) ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.restore();
+      const xx = p ? p.x : lx, yy = p ? p.y : ly, r = 7, X = () => { ctx.beginPath(); ctx.moveTo(xx - r, yy - r); ctx.lineTo(xx + r, yy + r); ctx.moveTo(xx + r, yy - r); ctx.lineTo(xx - r, yy + r); ctx.stroke(); };
+      ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(251,248,240,.85)'; ctx.lineWidth = 6; X(); ctx.strokeStyle = '#e0573d'; ctx.lineWidth = 3.5; X(); ctx.restore();
+      return;
+    }
     const gx = sx + dx * h.t, gy = sy + dy * h.t;
     dash(sx + dx * off, sy + dy * off, gx, gy, 0.85);
     if (!h.ball) { ghost(gx, gy, 0.45); return; }

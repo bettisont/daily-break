@@ -153,6 +153,8 @@ upcoming day. Gate the change behind a date in `RULES` (`js/core.js`) instead, s
     still have rounded ends. No course changed (the layouts snapshot is identical); the `banks` test checks the oval.
   - `MORE_POINTS_FROM` 2026-11-29 (shipped that day before anyone had played): more flat points for the timed run's multiplier to apply to (`MORE_PTS`): Clear +200 a
     ball, Run-out +500, Quick +100 (a pot within 4 s of aiming), escalating multi-ball pots, Double bank +500.
+  - `PERFECT_CUE_FROM` 2026-12-01: a Perfect strike's wider pockets are for the object balls only; the cue ball keeps
+    the ordinary ones (`Table.cueOrdinary`, game table only).
   - `GHOST_FIRST_FROM` 2026-12-01: after hitting the shot's first ball, the cue ball passes through it for the rest of
     the shot (`Table.ghost`, set only on the game's table, so courses don't change); it still hits other balls.
   - Folded in and always on (the old branches are deleted): par scoring and table shapes (12 Nov), spread-out racks

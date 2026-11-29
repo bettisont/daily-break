@@ -4,6 +4,17 @@ Newest first. One entry per dated change: what changed, why, and the key numbers
 `HANDOFF.md`; this is the history, including things that were tried and taken out (most are still in the git
 history under the commit named).
 
+## 29 Nov 2026 (night): a Perfect strike's wider pockets never take the cue ball, from 1 Dec
+
+- **The cue ball keeps the ordinary pockets on a Perfect strike** (playtest: "the white ball went in" on a shot the line
+  drew to its object ball). On the hourglass, the cue ball's line to the 3 ball passed 26 px from the waist pocket: an
+  ordinary pocket (25 px) lets it by, but a Perfect strike's 12% wider pocket (28 px) swallowed it on the way, so a
+  Perfect strike scratched where a clean one potted the 3 (and the guide, which checks both, stayed dark without saying
+  why). Now (`Table.cueOrdinary`, `RULES.PERFECT_CUE_FROM` 2026-12-01; practice at once) the wider pockets are for the
+  object balls only. Player shots only, so no course changes. That aim now lights, and a Perfect strike pots it.
+- **A scratch on the way shows on the line**: if the cue ball drops into a pocket before reaching anything at your pace
+  (`cueScratchAt`, one short sim), its line runs into that pocket with a red cross, and no object-ball line is drawn.
+
 ## 29 Nov 2026 (late): the lit line comes on smoothly, while you aim
 
 - **Two-cushion banks light up** (playtest: a long bank off two cushions into the golden pocket went in and never lit).
